@@ -259,7 +259,8 @@ test.describe('P1-02 Routing, Lifecycle Ownership, and Native Restoration (A02)'
       expect(await page.evaluate(() => document.activeElement?.id)).toBe('native-search-input');
 
       // Host parent replacement while video/comments are borrowed -> dead old nodes are NOT resurrected and new host stays usable
-      await page.evaluate(() => localStorage.setItem('bilishu-im-view', 'im'));
+      await page.locator('.xim-fab').click();
+      await expect(page.locator('.im-chat-panel')).toHaveCount(1);
       await page.goto('https://www.bilibili.com/video/BV1ab1234567/', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.im-thread-pin .im-video')).toBeVisible();
       await expect(page.locator('.im-native-comment-slot bili-comments')).toHaveCount(1);

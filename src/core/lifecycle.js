@@ -160,6 +160,12 @@ export function createLifecycleCoordinator({
     syncNow(reason);
   }
 
+  function remount(reason = 'remount') {
+    if (destroyed) return;
+    unmountSession(reason);
+    syncNow(reason);
+  }
+
   const historyBridge = installHistoryBridge(win, () => scheduleSync('history'), {
     ownerId: 'dingbili-document-router',
   });
@@ -227,6 +233,7 @@ export function createLifecycleCoordinator({
     scheduleSync,
     enterNativeMode,
     enterImMode,
+    remount,
     destroy,
     getState,
   };

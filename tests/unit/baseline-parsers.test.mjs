@@ -55,8 +55,8 @@ describe('P1-01 baseline config & parser checks (DM1-DM3, M1)', () => {
     assert.deepEqual(navStats('feishu'), { total: 8, withPath: 2, unique: 1 });
     assert.deepEqual(navStats('wecom'), { total: 7, withPath: 2, unique: 1 });
 
-    // KF-03 KNOWN FAILURE BASELINE (to be fixed in P1-03): upstream default is still feishu
-    assert.equal(DEFAULT_SKIN_ID, 'feishu');
+    // KF-03 default fixed in P1-03: clean default skin is now dingtalk
+    assert.equal(DEFAULT_SKIN_ID, 'dingtalk');
   });
 
   it('DM2 & KF-05: extracts normal card fields and reproduces known ?p=2&t=23 stripping baseline', () => {
