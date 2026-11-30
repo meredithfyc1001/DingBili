@@ -54,6 +54,7 @@ html.im-theme .im-search-launcher svg{width:20px;height:20px;flex-shrink:0;}
 .im-search-tabs button[aria-selected="true"]{color:#345eea;background:#eaf0ff;}
 .im-search-filter{display:flex;align-items:center;gap:5px;color:#747b86!important;}
 .im-search-filter svg{width:20px;height:20px;}
+.im-search-native-btn{color:#747b86!important;padding:6px 10px;border-radius:6px;white-space:nowrap;}.im-search-native-btn:hover{background:#f3f4f5;color:#1f2329!important;}
 .im-search-filters{margin-top:14px;padding-top:12px;border-top:1px solid #eff0f2;}
 .im-search-filters[hidden]{display:none;}
 .im-search-filters button.active,.im-search-filters button:hover{background:#edf1ff;color:#4e6ef2;border-radius:6px;}

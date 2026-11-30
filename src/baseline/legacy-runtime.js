@@ -27,11 +27,17 @@ import {
   CARD
 } from "./config.js";
 import {
+  buildSearchUrl,
   escapeHtml,
   stripText,
   hashStr,
+  isSamePlaybackTarget,
   parseCountValue,
   formatCount,
+  parseSeasonTarget,
+  parseVideoTarget,
+  resolveChannelUrl,
+  resolveSafeBilibiliUrl,
   channelFromPath,
   routeKind,
   seasonId,
@@ -40,6 +46,14 @@ import {
   safeImage,
   extractTweet as extractTweetBase
 } from "./parsers.js";
+import { createFeedSyncEngine, SHELL_IGNORE_SELECTOR, computeFeedFieldSig } from "../sites/bilibili/feed-sync.js";
+import {
+  createSearchActionState,
+  DEFAULT_SEARCH_TIMEOUT_MS,
+  matchChannelsByKeyword,
+  readSearchKeyword,
+  SEARCH_SORTS
+} from "../sites/bilibili/search-state.js";
 import { USERSCRIPT_METADATA } from "../userscript/metadata.js";
 import { createLifecycleCoordinator } from "../core/lifecycle.js";
 import { createDocumentOwnership } from "../core/ownership.js";
@@ -319,8 +333,9 @@ export function startBaselineRuntime(options = {}) {
   }
   function seasonCardData(a) {
     var _a, _b, _c;
-    const id = seasonId(a == null ? void 0 : a.href);
-    if (!id) return null;
+    const target = parseSeasonTarget(a == null ? void 0 : a.href, location.href);
+    if (!target) return null;
+    const id = target.contentId;
     const container = a.closest(".hot-item,.horizontal-ratio-item-inner,.vertical-ratio-item-inner") || a;
     const titleEl = container.querySelector(".season-cover-title,.home-cell-desc-title,.title,.hover-title");
     const title = ((_a = titleEl == null ? void 0 : titleEl.getAttribute("title")) == null ? void 0 : _a.trim()) || (titleEl == null ? void 0 : titleEl.textContent.trim()) || ((_b = a.getAttribute("title")) == null ? void 0 : _b.trim());
@@ -335,17 +350,21 @@ export function startBaselineRuntime(options = {}) {
       }
     } catch {
     }
+    const chLabel = (_c = channelFromPath()) == null ? void 0 : _c.label;
     return {
       id,
-      href: a.href,
+      contentId: id,
+      href: target.targetUrl,
+      targetUrl: target.targetUrl,
+      sourceLabel: (chLabel || "剧集") + "专区剧集",
       text: title,
-      name: (((_c = channelFromPath()) == null ? void 0 : _c.label) || "剧集") + "推荐",
+      name: (chLabel || "剧集") + "推荐",
       handle: "",
       avatar: "",
       photos: [],
       time: "专区推荐",
       nativeContent: true,
-      linkCard: { href: a.href, title: "在 B 站打开剧集", domain: "B站原生播放页", img: cover },
+      linkCard: { href: target.targetUrl, title: "在 B 站打开剧集", domain: "B站原生播放页", img: cover },
       replyCount: ""
     };
   }
@@ -364,14 +383,22 @@ export function startBaselineRuntime(options = {}) {
   }
   function currentVideo() {
     var _a, _b, _c, _d, _e, _f;
-    const id = videoId(location.href);
+    const target = parseVideoTarget(location.href);
+    const id = target == null ? void 0 : target.contentId;
     const title = document.querySelector("h1.video-title, #viewbox_report h1");
     if (!id || !title) return null;
     const author = document.querySelector(".up-name, .staff-name");
-    const profile = (author == null ? void 0 : author.href) || "";
+    const profile = resolveSafeBilibiliUrl((author == null ? void 0 : author.href) || "", location.href);
+    const retOrigin = readVideoReturnOrigin();
     return {
       id,
-      href: location.href,
+      contentId: id,
+      href: target.targetUrl,
+      targetUrl: target.targetUrl,
+      part: target.part,
+      startTime: target.startTime,
+      hash: target.hash,
+      sourceLabel: (retOrigin == null ? void 0 : retOrigin.fromRouteKind) === "search" ? "搜索结果" : "当前视频",
       text: title.getAttribute("title") || title.textContent.trim(),
       name: ((_a = author == null ? void 0 : author.textContent) == null ? void 0 : _a.trim()) || "UP主",
       handle: ((_b = profile.match(/\/([0-9]+)(?:\/|$)/)) == null ? void 0 : _b[1]) || "",
@@ -389,12 +416,22 @@ export function startBaselineRuntime(options = {}) {
     };
   }
   function allTweetArticles() {
-    const cards = [...document.querySelectorAll(CARD)].filter((el) => !el.closest(".im-chat-panel,.im-list-panel") && [...el.querySelectorAll("a[href]")].some((a) => videoId(a.href)));
+    const cards = [...document.querySelectorAll(CARD)].filter((el) => !el.closest(".im-chat-panel,.im-list-panel"));
     const current = document.querySelector("#viewbox_report");
     return current && currentVideo() ? [current, ...cards] : [...cards, ...seasonCards()];
   }
+  function activeSourceLabel() {
+    const ch = channelFromPath();
+    if (ch) return `${ch.label}专区`;
+    if (routeKind() === "search") return "搜索结果";
+    return "推荐流";
+  }
   function extractTweet(article) {
-    return extractTweetBase(article, { getCurrentVideo: currentVideo, getSeasonCardData: seasonCardData });
+    return extractTweetBase(article, {
+      getCurrentVideo: currentVideo,
+      getSeasonCardData: seasonCardData,
+      sourceLabel: activeSourceLabel()
+    });
   }
   function findTweetArticle(id) {
     return allTweetArticles().find((n) => {
@@ -413,28 +450,73 @@ export function startBaselineRuntime(options = {}) {
   function nativeDisplayName() {
     return text(document, ".header-avatar-wrap .nickname, .header-entry-mini .nickname") || "我";
   }
-  function navigateX(path) {
-    let u;
+  const VIDEO_ORIGIN_KEY = "dingbili-video-origin-v1";
+  function saveVideoReturnOrigin(target) {
     try {
-      u = new URL(path, location.href);
+      const payload = {
+        chatId: chatIdFromRoute(),
+        returnUrl: resolveSafeBilibiliUrl(location.href) || resolveChannelUrl(pinnedById(chatIdFromRoute())),
+        fromRouteKind: routeKind(),
+        contentId: (target == null ? void 0 : target.contentId) || "",
+        targetUrl: (target == null ? void 0 : target.targetUrl) || "",
+        part: (target == null ? void 0 : target.part) || "",
+        startTime: (target == null ? void 0 : target.startTime) || "",
+        hash: (target == null ? void 0 : target.hash) || ""
+      };
+      window.sessionStorage.setItem(VIDEO_ORIGIN_KEY, JSON.stringify(payload));
     } catch {
-      return;
     }
-    if (u.protocol !== "https:" || !/(^|\.)bilibili\.com$/.test(u.hostname)) return;
-    location.assign(u.href);
+  }
+  function readVideoReturnOrigin() {
+    try {
+      const raw = window.sessionStorage.getItem(VIDEO_ORIGIN_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch {
+    }
+    const refUrl = resolveSafeBilibiliUrl(document.referrer || "");
+    if (refUrl) {
+      try {
+        const u = new URL(refUrl);
+        if (u.hostname === "search.bilibili.com") {
+          return { chatId: "search", returnUrl: u.href, fromRouteKind: "search" };
+        }
+        const ch = channelFromPath(u.pathname);
+        if (ch) {
+          return { chatId: ch.id, returnUrl: resolveChannelUrl(ch), fromRouteKind: "channel" };
+        }
+      } catch {
+      }
+    }
+    return null;
+  }
+  function navigateX(path) {
+    const safeUrl = resolveSafeBilibiliUrl(path, location.href);
+    if (!safeUrl) {
+      toast("目标链接无效或不在允许域名内");
+      return false;
+    }
+    location.assign(safeUrl);
+    return true;
   }
   function navigateSearch(keyword) {
     try {
       window.sessionStorage.removeItem("bilishu-im-feed-origin");
     } catch {
     }
-    navigateX("https://search.bilibili.com/all?keyword=" + encodeURIComponent(keyword));
+    const url = buildSearchUrl(keyword, {
+      sourceSkin: currentSkinId(),
+      currentOrigin
+    });
+    if (!url) return false;
+    return navigateX(url);
   }
   function openUserProfile(href, id) {
     const p = href || (/^\d+$/.test(id || "") ? "https://space.bilibili.com/" + id : "");
     if (!p) return false;
-    navigateX(p);
-    return true;
+    return navigateX(p);
   }
   function nativeMode() {
     if (lifecycle) {
@@ -447,15 +529,59 @@ export function startBaselineRuntime(options = {}) {
     nativeMode();
     return true;
   }
-  function refreshHomeFeed() {
-    const btn = [...document.querySelectorAll("button")].find((b) => !b.closest(".im-chat-panel,.im-list-panel") && b.textContent.trim() === "换一换");
-    if (btn) btn.click();
-    else location.reload();
+  let batchFallbackTimer = 0;
+  function clearBatchFallbackTimer() {
+    if (batchFallbackTimer) {
+      clearTimeout(batchFallbackTimer);
+      batchFallbackTimer = 0;
+    }
+  }
+  function refreshHomeFeed({ allowReloadFallback = false } = {}) {
+    const btn = [...document.querySelectorAll("button")].find(
+      (b) => !b.closest(SHELL_IGNORE_SELECTOR) && b.textContent.replace(/\s+/g, "") === "换一换"
+    );
+    clearBatchFallbackTimer();
+    const feedCol = document.querySelector(".im-feed-col");
+    if (!btn) {
+      if (allowReloadFallback) {
+        location.reload();
+        return;
+      }
+      toast("未检测到原生“换一换”按钮，可切回原版页面操作");
+      if (feedCol && !feedCol.querySelector(".im-msg")) {
+        feedCol.innerHTML = `<div class="im-chat-empty" data-batch-missing="1"><p>当前页面未提供原生换一换控件</p><div style="display:flex;gap:8px;justify-content:center;margin-top:8px;"><button type="button" class="im-guide-btn" data-act="refresh-reload">整页刷新</button><button type="button" class="im-guide-btn" data-act="refresh-native">切回原版页面</button></div></div>`;
+      }
+      return;
+    }
+    if (feedEngine.isBatchActive()) return;
+    closeDetailDrawer();
+    closeImVideoModal();
+    seen.clear();
+    feedEngine.startBatchRefresh(Date.now());
+    if (feedCol) {
+      feedCol.scrollTop = 0;
+      feedCol.innerHTML = '<div class="im-chat-empty" data-batch-loading="1"><p>正在换一批推荐…</p></div>';
+    }
+    const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+    const setT = activeSessionScope ? activeSessionScope.setTimeout : window.setTimeout;
+    batchFallbackTimer = setT(() => {
+      batchFallbackTimer = 0;
+      if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+      if (!feedEngine.isBatchActive()) return;
+      feedEngine.finishBatchRefresh({ timedOut: true });
+      const col = document.querySelector(".im-feed-col");
+      if (col && !col.querySelector(".im-msg")) {
+        col.innerHTML = `<div class="im-chat-empty" data-batch-timeout="1"><p>未获取到新的推荐内容，请重试或查看原版页面</p><div style="display:flex;gap:8px;justify-content:center;margin-top:8px;"><button type="button" class="im-guide-btn" data-act="refresh-feed">重试换一换</button><button type="button" class="im-guide-btn" data-act="refresh-native">切回原版页面</button></div></div>`;
+      }
+    }, 4500);
+    btn.click();
   }
   let lastLoad = 0;
-  function loadMoreFeed() {
+  let userScrollLoadMoreAt = 0;
+  function loadMoreFeed(fromUserScroll = false) {
     if (Date.now() - lastLoad < 900) return;
     lastLoad = Date.now();
+    if (fromUserScroll) userScrollLoadMoreAt = lastLoad;
     window.scrollBy(0, Math.max(400, window.innerHeight * 0.8));
   }
   function badgeCount() {
@@ -782,24 +908,32 @@ export function startBaselineRuntime(options = {}) {
     return true;
   }
   const cleanVideoUrl = (u) => u && typeof u === "string" && !u.startsWith("blob:") ? u : "";
-  async function playInlineVideo(container, { src = "", poster = "", tweetId = "" } = {}) {
+  async function playInlineVideo(container, { src = "", poster = "", tweetId = "", href = "" } = {}) {
     if (!container) return;
     if (container.__ximBusy) return;
     container.__ximBusy = true;
     try {
-      await doPlayInlineVideo(container, { src, poster, tweetId });
+      await doPlayInlineVideo(container, { src, poster, tweetId, href });
     } finally {
       container.__ximBusy = false;
     }
   }
-  async function doPlayInlineVideo(container, { src = "", poster = "", tweetId = "" }) {
-    var _a, _b;
-    if (tweetId && ((_a = currentVideo()) == null ? void 0 : _a.id) !== tweetId) {
-      navigateX(`https://www.bilibili.com/video/${tweetId}/`);
+  async function doPlayInlineVideo(container, { src = "", poster = "", tweetId = "", href = "" }) {
+    var _a;
+    const rawTargetHref = href || (tweetId ? `https://www.bilibili.com/video/${tweetId}/` : "");
+    const target = rawTargetHref ? parseVideoTarget(rawTargetHref) : null;
+    if (!target) {
+      toast("视频链接无效，请在原版页面查看");
       return;
     }
+    if (!isSamePlaybackTarget(location.href, target.targetUrl)) {
+      saveVideoReturnOrigin(target);
+      navigateX(target.targetUrl);
+      return;
+    }
+    const resolvedId = target.contentId || tweetId;
     const bili = document.getElementById("bilibili-player");
-    if (bili && tweetId === ((_b = currentVideo()) == null ? void 0 : _b.id)) {
+    if (bili && resolvedId === ((_a = currentVideo()) == null ? void 0 : _a.id)) {
       if (container.contains(bili)) return;
       closeImVideoModal();
       liftHostInto(container, bili, true, false);
@@ -1571,13 +1705,24 @@ export function startBaselineRuntime(options = {}) {
     action.button.click();
     syncNativeCommentEditor();
   }
-  const docIcon = '<svg viewBox="0 0 32 36" fill="none"><path d="M5 1h17l8 8v24a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M10 12h13M10 18h13M10 24h8" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>';
-  const sorts = ["综合排序", "最多播放", "最新发布", "最多弹幕", "最多收藏"];
-  let view = null, lastRoute = "", closedRoute = "", activeTab = "综合", rendered = "", pending = null, timer = 0, originFocus = null;
-  let bound$2 = false, emptySince = 0, contentObserver = null, lastContent = "";
+    const docIcon = '<svg viewBox="0 0 32 36" fill="none"><path d="M5 1h17l8 8v24a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M10 12h13M10 18h13M10 24h8" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>';
+  const sorts = SEARCH_SORTS;
+  const searchActionState = createSearchActionState({ timeoutMs: DEFAULT_SEARCH_TIMEOUT_MS });
+  let view = null, lastRoute = "", closedRoute = "", activeTab = "综合", rendered = "", timer = 0, originFocus = null;
+  let bound$2 = false, emptySince = 0, contentObserver = null, lastContent = "", searchImeComposing = false, searchImeEndedAt = 0;
   const routeKey = () => location.pathname + location.search;
-  const query = () => new URLSearchParams(location.search).get("keyword") || new URLSearchParams(location.search).get("q") || "";
-  const nativeButtons = () => [...document.querySelectorAll("button")].filter((b) => !b.closest(".im-search-view,.im-rail,.im-chat-panel,.im-list-panel,.im-create-menu"));
+  const query = () => readSearchKeyword(location.search);
+  const nativeButtons = () => [...document.querySelectorAll("button, [role='button'], [role='tab']")].filter((b) => !b.closest(SHELL_IGNORE_SELECTOR));
+  const currentSearchPage = () => {
+    var _a;
+    return ((_a = document.querySelector('.vui_pagenation [aria-current="page"]')) == null ? void 0 : _a.textContent.trim()) || new URLSearchParams(location.search).get("page") || "1";
+  };
+  const currentActiveSort = () => {
+    const activeNative = nativeButtons().find(
+      (b) => sorts.includes(b.textContent.replace(/\s+/g, "")) && (b.classList.contains("vui_button--active") || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true")
+    );
+    return activeNative ? activeNative.textContent.replace(/\s+/g, "") : "";
+  };
   function highlight(text2, keyword) {
     text2 = String(text2 || "");
     keyword = keyword.trim();
@@ -1600,48 +1745,54 @@ export function startBaselineRuntime(options = {}) {
     return allTweetArticles().map(extractTweet).filter((t) => t && !seen2.has(t.id) && seen2.add(t.id));
   }
   function signature(rows) {
-    return JSON.stringify(rows.map((t) => [t.id, t.text, t.name, t.time]));
+    return JSON.stringify(rows.map((t) => [t.id, t.text, t.name, t.time, t.href]));
   }
   function clearPending() {
-    pending = null;
+    searchActionState.clear();
     contentObserver == null ? void 0 : contentObserver.disconnect();
     contentObserver = null;
+    clearTimeout(timer);
+    timer = 0;
   }
-  function waitForContent(sig) {
-    clearPending();
-    pending = { sig, until: Date.now() + 1e4, changed: false };
+  function waitForSearchChange() {
+    contentObserver == null ? void 0 : contentObserver.disconnect();
+    contentObserver = null;
     const cards = ".bili-video-card,.video-card,.video-card-reco,.video-page-card-small,.rank-item";
-    contentObserver = new MutationObserver((records2) => {
-      if (!pending) return;
+    const mo = new MutationObserver((records2) => {
+      if (searchActionState.canStartAction()) return;
       if (records2.some((r) => {
         const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-        if (target == null ? void 0 : target.closest(".im-search-view,.im-chat-panel,.im-list-panel")) return false;
-        return !!(target == null ? void 0 : target.closest(cards)) || [...r.addedNodes].some((n) => n.nodeType === 1 && (n.matches(cards) || n.querySelector(cards)));
+        if (target == null ? void 0 : target.closest(SHELL_IGNORE_SELECTOR)) return false;
+        return !!(target == null ? void 0 : target.closest(cards)) || [...r.addedNodes].some((n) => n.nodeType === 1 && (n.matches(cards) || n.querySelector(cards))) || Boolean(target == null ? void 0 : target.closest(".vui_pagenation, #sort-bar"));
       })) {
-        pending.changed = true;
         renderResults();
       }
     });
-    contentObserver.observe(document.querySelector("#app") || document.body, { childList: true, subtree: true, characterData: true });
+    mo.observe(document.querySelector("#app") || document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+    contentObserver = mo;
+    activeSessionScope == null ? void 0 : activeSessionScope.addObserver(mo);
   }
   function replaceResults(html) {
     if (rendered === html) return;
     rendered = html;
     view.querySelector(".im-search-results").innerHTML = html;
   }
-  function scheduleRefresh() {
+  function scheduleRefresh(delayMs = 500) {
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
+    const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+    const setT = activeSessionScope ? activeSessionScope.setTimeout : window.setTimeout;
+    timer = setT(() => {
       timer = 0;
+      if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
       if (view) renderResults();
-    }, 1e3);
+    }, delayMs);
   }
   function renderResults() {
-    var _a, _b, _c;
+    var _a;
     if (!view) return;
     const keyword = view.querySelector(".im-search-query").value.trim();
-    const groups = keyword ? PINNED.filter((p) => p.id.startsWith("channel:") && (p.name + p.handle).includes(keyword)) : [];
-    const groupHTML = groups.length ? '<h2>群组</h2><div class="im-search-section">' + groups.map((p) => `<a class="im-search-result" href="https://www.bilibili.com${escapeHtml(p.path)}"><span class="im-search-group-icon">${ICONS.msg}</span><span class="im-search-result-copy"><span class="im-search-result-title">${highlight(p.name, keyword)}</span><span class="im-search-result-meta">${escapeHtml(p.handle)} · 分区视频推送</span></span></a>`).join("") + "</div>" : "";
+    const groups = matchChannelsByKeyword(CHANNELS, keyword);
+    const groupHTML = groups.length ? '<h2>群组</h2><div class="im-search-section">' + groups.map((p) => `<a class="im-search-result" data-search-group="1" href="${escapeHtml(p.href)}"><span class="im-search-group-icon">${ICONS.msg}</span><span class="im-search-result-copy"><span class="im-search-result-title">${highlight(p.name, keyword)}</span><span class="im-search-result-meta">${escapeHtml(p.handle)} · 分区视频推送</span></span></a>`).join("") + "</div>" : "";
     if (!keyword) {
       replaceResults('<div class="im-search-empty">输入关键词，按 Enter 搜索</div>');
       return;
@@ -1654,53 +1805,100 @@ export function startBaselineRuntime(options = {}) {
       replaceResults((activeTab === "综合" ? groupHTML : "") + '<div class="im-search-empty">按 Enter 搜索 “' + escapeHtml(keyword) + "”</div>");
       return;
     }
-    const rows = resultRows(), sig = signature(rows);
-    if (pending) {
-      if ((sig !== pending.sig || pending.changed) && rows.length) {
-        clearPending();
-      } else if (Date.now() < pending.until) {
-        replaceResults('<div class="im-search-empty" role="status">正在更新搜索结果…</div>');
-        scheduleRefresh();
-        return;
-      } else {
-        replaceResults('<div class="im-search-empty">搜索结果尚未更新，请重试或查看原始结果。<div><button data-search-retry>重试</button><button data-search-native>查看原始结果</button></div></div>');
-        return;
-      }
+    const rows = resultRows(), sig = signature(rows), page = currentSearchPage(), activeSort = currentActiveSort();
+    const actionStatus = searchActionState.evaluate({ sig, page, activeSort, rowCount: rows.length, now: Date.now() });
+    if (actionStatus.state === "confirmed") {
+      contentObserver == null ? void 0 : contentObserver.disconnect();
+      contentObserver = null;
+      clearTimeout(timer);
+      timer = 0;
+    } else if (actionStatus.state === "pending") {
+      view.querySelectorAll("[data-sort], [data-page]").forEach((b) => {
+        b.disabled = true;
+      });
+      replaceResults('<div class="im-search-empty" role="status">正在更新搜索结果…</div>');
+      const remaining = Math.max(120, Math.min(400, actionStatus.pending.until - Date.now() + 20));
+      scheduleRefresh(remaining);
+      return;
+    } else if (actionStatus.state === "timeout") {
+      contentObserver == null ? void 0 : contentObserver.disconnect();
+      contentObserver = null;
+      clearTimeout(timer);
+      timer = 0;
+      replaceResults('<div class="im-search-empty" role="status" data-search-timeout="1">搜索结果尚未更新，未将旧结果标记为最新，请重试或查看原始结果。<div><button type="button" data-search-retry>重试</button><button type="button" data-search-native>查看原始结果</button></div></div>');
+      view.querySelectorAll("[data-sort]").forEach((b) => {
+        const native = nativeButtons().find((n) => n.textContent.replace(/\s+/g, "") === b.dataset.sort);
+        b.disabled = !native;
+      });
+      return;
     }
     if (!rows.length) {
       if (!emptySince) emptySince = Date.now();
       const nativeText = ((_a = document.querySelector("#app")) == null ? void 0 : _a.textContent) || "";
       const empty = /没有找到|暂无结果|无搜索结果/.test(nativeText);
-      const message = empty ? "未找到相关视频" : Date.now() - emptySince < 1e4 ? "正在加载搜索结果…" : "未能读取搜索结果，请刷新或查看 B 站原始结果";
-      replaceResults((activeTab === "综合" ? groupHTML : "") + `<div class="im-search-empty" role="status">${message}<div><button data-search-retry>刷新结果</button><button data-search-native>查看原始结果</button></div></div>`);
-      if (!empty && Date.now() - emptySince < 1e4) scheduleRefresh();
+      const message = empty ? "未找到相关视频" : Date.now() - emptySince < DEFAULT_SEARCH_TIMEOUT_MS ? "正在加载搜索结果…" : "未能读取搜索结果，请刷新或查看 B 站原始结果";
+      replaceResults((activeTab === "综合" ? groupHTML : "") + `<div class="im-search-empty" role="status">${message}<div><button type="button" data-search-retry>刷新结果</button><button type="button" data-search-native>查看原始结果</button></div></div>`);
+      if (!empty && Date.now() - emptySince < DEFAULT_SEARCH_TIMEOUT_MS) scheduleRefresh(500);
       return;
     }
     emptySince = 0;
     lastContent = sig;
-    const videos = rows.map((t) => `<a class="im-search-result" href="${escapeHtml(t.href)}"><span class="im-search-document-icon">${docIcon}</span><span class="im-search-result-copy"><span class="im-search-result-title">${highlight(t.text, keyword)}</span><span class="im-search-result-meta">${escapeHtml([t.name, t.time, t.viewCount ? t.viewCount + " 播放" : ""].filter(Boolean).join(" ｜ "))}</span></span></a>`).join("");
-    const page = ((_c = (_b = document.querySelector('.vui_pagenation [aria-current="page"]')) == null ? void 0 : _b.textContent) == null ? void 0 : _c.trim()) || new URLSearchParams(location.search).get("page") || "1";
+    const videos = rows.map((t) => `<a class="im-search-result" data-search-video="1" href="${escapeHtml(t.href)}"><span class="im-search-document-icon">${docIcon}</span><span class="im-search-result-copy"><span class="im-search-result-title">${highlight(t.text, keyword)}</span><span class="im-search-result-meta">${escapeHtml([t.sourceLabel || "搜索结果", t.name, t.time, t.viewCount ? t.viewCount + " 播放" : ""].filter(Boolean).join(" ｜ "))}</span></span></a>`).join("");
     const prev = document.querySelector('.vui_pagenation button[aria-label="上一页"]'), next = document.querySelector('.vui_pagenation button[aria-label="下一页"]');
-    const pages = prev || next ? `<div class="im-search-pages"><button data-page="prev" ${!prev || prev.disabled ? "disabled" : ""}>上一页</button><span>第 ${escapeHtml(page)} 页</span><button data-page="next" ${!next || next.disabled ? "disabled" : ""}>下一页</button></div>` : "";
+    const pages = prev || next ? `<div class="im-search-pages"><button type="button" data-page="prev" ${!prev || prev.disabled ? "disabled" : ""}>上一页</button><span>第 ${escapeHtml(page)} 页</span><button type="button" data-page="next" ${!next || next.disabled ? "disabled" : ""}>下一页</button></div>` : "";
     replaceResults((activeTab === "综合" ? groupHTML : "") + '<h2>视频</h2><div class="im-search-section">' + videos + "</div>" + pages);
   }
-  function nativeAction(button) {
+  function findNativeSearchButton(kind, labelOrDir) {
+    if (kind === "page") {
+      return document.querySelector(`.vui_pagenation button[aria-label="${labelOrDir === "prev" ? "上一页" : "下一页"}"]`);
+    }
+    return nativeButtons().find((b) => b.textContent.replace(/\s+/g, "") === labelOrDir) || null;
+  }
+  function nativeAction(button, meta = {}) {
     if (!button || button.disabled) return;
-    waitForContent(signature(resultRows()));
+    if (!searchActionState.canStartAction()) return;
+    const beforeRows = resultRows();
+    const started = searchActionState.startAction({
+      kind: meta.kind || "page",
+      label: meta.label || "",
+      direction: meta.direction || "",
+      beforeSig: signature(beforeRows),
+      beforePage: currentSearchPage(),
+      beforeSort: currentActiveSort(),
+      now: Date.now()
+    });
+    if (!started) return;
+    waitForSearchChange();
     rendered = "";
     view.querySelector(".im-search-results").scrollTop = 0;
     renderResults();
     button.click();
   }
+  function retryPendingOrSearch() {
+    const st = searchActionState.getState();
+    if (st && st.timedOut) {
+      const retrySpec = searchActionState.prepareRetry(Date.now());
+      const btn = retrySpec ? findNativeSearchButton(retrySpec.kind, retrySpec.kind === "page" ? retrySpec.direction : retrySpec.label) : null;
+      if (btn && !btn.disabled) {
+        waitForSearchChange();
+        rendered = "";
+        renderResults();
+        btn.click();
+        return;
+      }
+      searchActionState.clear();
+    }
+    navigateSearch(view.querySelector("input").value.trim() || query().trim());
+  }
   function closeSearchView() {
     var _a;
     if (!view) return;
     closedRoute = routeKind() === "search" ? routeKey() : "";
+    searchImeComposing = false;
     view.remove();
     view = null;
     rendered = "";
     clearPending();
-    clearTimeout(timer);
     backgroundInert(false);
     if (originFocus == null ? void 0 : originFocus.isConnected) originFocus.focus();
     else (_a = document.querySelector(".im-search-launcher")) == null ? void 0 : _a.focus();
@@ -1716,22 +1914,38 @@ export function startBaselineRuntime(options = {}) {
     rendered = "";
     activeTab = "综合";
     emptySince = 0;
+    searchImeComposing = false;
+    searchImeEndedAt = 0;
     view = document.createElement("section");
     view.className = "im-search-view";
     view.setAttribute("role", "dialog");
     view.setAttribute("aria-modal", "true");
     view.setAttribute("aria-label", "搜索");
-    view.innerHTML = `<div class="im-search-top"><form class="im-search-form" role="search"><div class="im-search-input-wrap">${ICONS.search}<input class="im-search-query" aria-label="搜索关键词" placeholder="搜索" autocomplete="off" value="${escapeHtml(routeKind() === "search" ? query() : "")}"/><button type="button" data-search-clear>清除</button></div><button class="im-search-submit" type="submit">搜索</button><button type="button" class="im-search-close" data-search-close aria-label="关闭搜索">×</button></form><div class="im-search-toolbar"><div class="im-search-tabs" role="tablist" aria-label="搜索类型">${["综合", "视频", "群组"].map((t, i) => `<button role="tab" aria-selected="${i === 0}" data-search-tab="${t}">${t}</button>`).join("")}</div><button class="im-search-filter" aria-expanded="false">${ICONS.sortDown} 筛选</button></div><div class="im-search-filters" hidden>${sorts.map((s) => `<button data-sort="${s}">${s}</button>`).join("")}</div></div><div class="im-search-results" aria-live="polite"></div><footer class="im-search-footer"><span>Enter 搜索</span><span>Esc 退出搜索</span></footer>`;
+    view.innerHTML = `<div class="im-search-top"><form class="im-search-form" role="search"><div class="im-search-input-wrap">${ICONS.search}<input class="im-search-query" aria-label="搜索关键词" placeholder="搜索" autocomplete="off" value="${escapeHtml(routeKind() === "search" ? query() : "")}"/><button type="button" data-search-clear>清除</button></div><button class="im-search-submit" type="submit">搜索</button><button type="button" class="im-search-close" data-search-close aria-label="关闭搜索">×</button></form><div class="im-search-toolbar"><div class="im-search-tabs" role="tablist" aria-label="搜索类型">${["综合", "视频", "群组"].map((t, i) => `<button role="tab" aria-selected="${i === 0}" data-search-tab="${t}">${t}</button>`).join("")}</div><button class="im-search-filter" aria-expanded="false">${ICONS.sortDown} 筛选</button><button type="button" class="im-search-native-btn" data-search-native title="在原版页面查看全部搜索结果">原版</button></div><div class="im-search-filters" hidden>${sorts.map((s) => `<button data-sort="${s}">${s}</button>`).join("")}</div></div><div class="im-search-results" aria-live="polite"></div><footer class="im-search-footer"><span>Enter 搜索</span><span>Esc 退出搜索</span></footer>`;
     document.body.append(view);
     backgroundInert(true);
+    const searchInput = view.querySelector(".im-search-query");
+    searchInput.addEventListener("compositionstart", () => {
+      searchImeComposing = true;
+    });
+    searchInput.addEventListener("compositionend", () => {
+      searchImeComposing = false;
+      searchImeEndedAt = Date.now();
+    });
+    searchInput.addEventListener("blur", () => {
+      searchImeComposing = false;
+    });
+    searchInput.addEventListener("input", renderResults);
+    searchInput.addEventListener("keydown", (e) => {
+      if ((e.isComposing || e.keyCode === 229 || searchImeComposing || Date.now() - searchImeEndedAt < 40) && e.key === "Enter") {
+        e.preventDefault();
+      }
+    });
     view.querySelector("form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const val = view.querySelector("input").value.trim();
+      if (searchImeComposing || Date.now() - searchImeEndedAt < 40) return;
+      const val = searchInput.value.trim();
       if (val) navigateSearch(val);
-    });
-    view.querySelector("input").addEventListener("input", renderResults);
-    view.querySelector("input").addEventListener("keydown", (e) => {
-      if (e.isComposing && e.key === "Enter") e.preventDefault();
     });
     view.addEventListener("click", (e) => {
       if (e.target.closest("[data-search-close]")) {
@@ -1739,8 +1953,8 @@ export function startBaselineRuntime(options = {}) {
         return;
       }
       if (e.target.closest("[data-search-clear]")) {
-        view.querySelector("input").value = "";
-        view.querySelector("input").focus();
+        searchInput.value = "";
+        searchInput.focus();
         renderResults();
         return;
       }
@@ -1759,25 +1973,38 @@ export function startBaselineRuntime(options = {}) {
       }
       const sort = e.target.closest("[data-sort]");
       if (sort) {
-        if (routeKind() !== "search" || view.querySelector("input").value.trim() !== query().trim()) return;
-        const native = nativeButtons().find((b) => b.textContent.trim() === sort.dataset.sort);
+        if (routeKind() !== "search" || searchInput.value.trim() !== query().trim()) return;
+        if (!searchActionState.canStartAction()) return;
+        const native = findNativeSearchButton("sort", sort.dataset.sort);
         if (native) {
-          if (native.classList.contains("vui_button--active") || native.getAttribute("aria-pressed") === "true") return;
+          if (native.classList.contains("vui_button--active") || native.getAttribute("aria-pressed") === "true" || native.getAttribute("aria-selected") === "true") return;
           view.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b === sort));
-          nativeAction(native);
+          nativeAction(native, { kind: "sort", label: sort.dataset.sort });
         }
         return;
       }
       const page = e.target.closest("[data-page]");
       if (page) {
-        nativeAction(document.querySelector(`.vui_pagenation button[aria-label="${page.dataset.page === "next" ? "下一页" : "上一页"}"]`));
+        if (!searchActionState.canStartAction()) return;
+        const nativePageBtn = findNativeSearchButton("page", page.dataset.page);
+        if (nativePageBtn) {
+          nativeAction(nativePageBtn, { kind: "page", direction: page.dataset.page });
+        }
         return;
       }
       if (e.target.closest("[data-search-retry]")) {
-        navigateSearch(view.querySelector("input").value.trim());
+        retryPendingOrSearch();
         return;
       }
-      if (e.target.closest("[data-search-native]")) nativeMode();
+      if (e.target.closest("[data-search-native]")) {
+        nativeMode();
+        return;
+      }
+      const resultAnchor = e.target.closest("a.im-search-result[href]");
+      if (resultAnchor && resultAnchor.dataset.searchVideo === "1") {
+        const target = parseVideoTarget(resultAnchor.getAttribute("href"));
+        if (target) saveVideoReturnOrigin(target);
+      }
     });
     view.addEventListener("keydown", (e) => {
       if (e.key !== "Tab") return;
@@ -1826,17 +2053,26 @@ export function startBaselineRuntime(options = {}) {
       if (key) {
         if (view) {
           view.querySelector("input").value = query();
-          if (wasSearch && !pending && lastContent && signature(resultRows()) === lastContent) waitForContent(lastContent);
+          if (wasSearch && searchActionState.canStartAction() && lastContent && signature(resultRows()) === lastContent) {
+            searchActionState.startAction({
+              kind: "page",
+              beforeSig: lastContent,
+              beforePage: currentSearchPage(),
+              now: Date.now()
+            });
+            waitForSearchChange();
+          }
         } else openSearchView();
       } else if (view) closeSearchView();
     }
     if (key && !view && closedRoute !== key) openSearchView();
     if (view) {
       backgroundInert(true);
+      const isPending = !searchActionState.canStartAction();
       view.querySelectorAll("[data-sort]").forEach((b) => {
-        const native = nativeButtons().find((n) => n.textContent.trim() === b.dataset.sort);
-        b.disabled = !native || routeKind() !== "search" || view.querySelector("input").value.trim() !== query().trim();
-        b.classList.toggle("active", !!(native == null ? void 0 : native.classList.contains("vui_button--active")));
+        const native = findNativeSearchButton("sort", b.dataset.sort);
+        b.disabled = isPending || !native || routeKind() !== "search" || view.querySelector("input").value.trim() !== query().trim();
+        b.classList.toggle("active", !!(native == null ? void 0 : native.classList.contains("vui_button--active")) || (native == null ? void 0 : native.getAttribute("aria-pressed")) === "true" || (native == null ? void 0 : native.getAttribute("aria-selected")) === "true");
       });
       renderResults();
     }
@@ -2059,6 +2295,22 @@ export function startBaselineRuntime(options = {}) {
     if ((_a = getCommentThread(id)) == null ? void 0 : _a.hasMore) load();
   }
   const seen = /* @__PURE__ */ new Set();
+  const feedEngine = createFeedSyncEngine({
+    cardSelector: CARD,
+    extractCard: extractTweet,
+    getSeasonNodes: () => seasonCards(),
+    getCurrentVideoNode: () => {
+      const curEl = document.querySelector("#viewbox_report");
+      return curEl && currentVideo() ? curEl : null;
+    }
+  });
+  function isVirtualScrollContext() {
+    return (
+      window.scrollY > 0 ||
+      Date.now() - userScrollLoadMoreAt < 2500 ||
+      Boolean(document.querySelector("[data-virtual-list], .virtual-list, [data-virtual-scroll]"))
+    );
+  }
   function fmtXTime(dt, fallback) {
     if (!dt && fallback && fallback !== "刚刚") return fallback;
     const d = dt ? new Date(dt) : null;
@@ -2130,7 +2382,7 @@ export function startBaselineRuntime(options = {}) {
     const me = (nativeProfilePath() || "").replace(/^\//, "").toLowerCase();
     me && t.handle && me === t.handle.toLowerCase();
     const followBtnHtml = "";
-    return `<div class="im-thread-pin" data-pin-id="${escapeHtml(t.id || "")}" data-profile="${escapeHtml(t.profileHref || "")}" data-handle="${escapeHtml(t.handle || "")}" data-lang="orig">
+    return `<div class="im-thread-pin" data-pin-id="${escapeHtml(t.id || "")}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-profile="${escapeHtml(t.profileHref || "")}" data-handle="${escapeHtml(t.handle || "")}" data-lang="orig">
     <div class="im-thread-pin-head">
       ${ava}
       <div class="im-thread-pin-names">
@@ -2200,15 +2452,28 @@ export function startBaselineRuntime(options = {}) {
         toast(on ? "已开启纯文本摸鱼模式（隐藏图片与视频）" : "已恢复显示图片与视频");
       });
       (_b = panel.querySelector('[data-act="refresh"]')) == null ? void 0 : _b.addEventListener("click", (e) => {
-        var _a2;
         e.stopPropagation();
         refreshHomeFeed();
-        resetChatMessages();
-        (_a2 = panel.querySelector(".im-feed-col")) == null ? void 0 : _a2.scrollTo(0, 0);
-        scheduleResetChatMessages([600, 1500, 3e3]);
       });
       const body = panel.querySelector(".im-chat-body");
       const feed = body == null ? void 0 : body.querySelector(".im-feed-col");
+      feed == null ? void 0 : feed.addEventListener("click", (e) => {
+        if (e.target.closest('[data-act="relogin"]')) {
+          clickNativeLogin();
+          return;
+        }
+        if (e.target.closest('[data-act="refresh-feed"]')) {
+          refreshHomeFeed();
+          return;
+        }
+        if (e.target.closest('[data-act="refresh-native"]')) {
+          nativeMode();
+          return;
+        }
+        if (e.target.closest('[data-act="refresh-reload"]')) {
+          location.reload();
+        }
+      });
       feed == null ? void 0 : feed.addEventListener("scroll", onChatScroll);
       feed == null ? void 0 : feed.addEventListener("wheel", onChatWheel, { passive: true });
       feed == null ? void 0 : feed.addEventListener("click", onMsgClick);
@@ -2518,7 +2783,7 @@ export function startBaselineRuntime(options = {}) {
     let h = "";
     if (t.video) {
       const poster = t.video.poster || "";
-      h += `<div class="im-video" data-src="${escapeHtml(t.video.src || "")}" data-tweet="${escapeHtml(t.id || "")}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="im-video-fallback"></div>`}<span class="im-video-play">${ICONS.play}</span></div>`;
+      h += `<div class="im-video" data-src="${escapeHtml(t.video.src || "")}" data-href="${escapeHtml(t.href || "")}" data-tweet="${escapeHtml(t.id || "")}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="im-video-fallback"></div>`}<span class="im-video-play">${ICONS.play}</span></div>`;
     } else if (((_a = t.linkCard) == null ? void 0 : _a.href) || ((_b = t.linkCard) == null ? void 0 : _b.title)) {
       const c = t.linkCard;
       h += `<div class="im-link-card" data-href="${escapeHtml(c.href || "")}">${c.img ? `<img class="im-link-thumb" src="${escapeHtml(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<div class="im-link-main"><span class="im-link-title">${escapeHtml(c.title || c.href || "")}</span><span class="im-link-domain">${escapeHtml(c.domain || "")}</span></div></div>`;
@@ -2556,7 +2821,8 @@ export function startBaselineRuntime(options = {}) {
     const context = t.reposter ? `<div class="im-repost-tag">${ICONS.repost}<span><b>${escapeHtml(t.reposter)}</b> 转发了</span></div>` : "";
     const livetag = t.live ? `<div class="im-live-tag"><span class="im-live-dot"></span><span>LIVE · 实时音频</span></div>` : "";
     const nameMark = t.verified ? ICONS.verified : "";
-    const metaHtml = `<span class="im-msg-meta"><span>${escapeHtml(fmtXTime(t.datetime, t.time))}${t.threadIdx ? ` · 线程 ${t.threadIdx}` : ""}</span></span>`;
+    const sourceTag = t.sourceLabel ? `<span class="im-msg-source">${escapeHtml(t.sourceLabel)}</span>` : "";
+    const metaHtml = `<span class="im-msg-meta">${sourceTag}<span>${escapeHtml(fmtXTime(t.datetime, t.time))}${t.threadIdx ? ` · 线程 ${t.threadIdx}` : ""}</span></span>`;
     const translated = t.translated ?? "";
     const transBtnHtml = "";
     const statsSummary = [
@@ -2568,7 +2834,8 @@ export function startBaselineRuntime(options = {}) {
     ].filter(Boolean).join(" · ");
     const bubbleTitle = statsSummary ? ` title="${escapeHtml(statsSummary)}"` : long ? ' title="点击展开全部"' : "";
     const followTag = t.canFollow && !t.mine && handle ? `<button type="button" class="im-msg-follow${t.isFollowing ? " on" : ""}" data-id="${escapeHtml(t.id)}" data-handle="${escapeHtml(handle)}" title="${t.isFollowing ? "已关注" : "关注"} @${escapeHtml(handle)}">${t.isFollowing ? "已关注" : "+ 关注"}</button>` : "";
-    return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}" data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
+    const fieldSig = computeFeedFieldSig(t);
+    return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}" data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-source="${escapeHtml(t.sourceLabel || "")}" data-card-state="live" data-field-sig="${escapeHtml(fieldSig)}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
     ${ava}
     <div class="im-msg-content">
       <span class="im-msg-head">
@@ -2591,8 +2858,26 @@ export function startBaselineRuntime(options = {}) {
     </div>
   </div>`;
   }
-  function syncChatMessages() {
-    var _a, _b, _c;
+  function emptyFeedPlaceholderHtml() {
+    const hasLoginBtn = !!document.querySelector(".login-btn, [class*='login-btn']");
+    return `<div class="im-chat-empty">
+      <p>正在同步${escapeHtml(pinnedById(chatIdFromRoute()).handle || "B站推荐流")}…</p>
+      ${hasLoginBtn ? '<p style="font-size:12px;color:var(--im-text-3);margin-top:6px;">检测到未登录状态，点击下方按钮唤起登录：</p><button type="button" class="im-guide-btn" data-act="relogin" style="margin-top:8px;">呼起登录</button>' : '<p style="font-size:12px;color:var(--im-text-3);margin-top:6px;">如果一直无内容，可刷新重试或切回原版页面检查</p><div style="display:flex;gap:8px;justify-content:center;margin-top:8px;"><button type="button" class="im-guide-btn" data-act="refresh-feed">刷新信息流</button><button type="button" class="im-guide-btn" data-act="refresh-native">切回原版页面</button></div>'}
+    </div>`;
+  }
+  function patchFeedMsgEl(oldEl, t) {
+    if (!oldEl || !t) return;
+    const nextSig = computeFeedFieldSig(t);
+    oldEl.setAttribute("data-card-state", "live");
+    if (oldEl.dataset.fieldSig === nextSig) {
+      syncMsgToolStates(oldEl, t);
+      return;
+    }
+    const me = nativeProfilePath();
+    if (me && t.handle && me.replace(/^\//, "") === t.handle) t.mine = true;
+    oldEl.outerHTML = msgHtml(t);
+  }
+  function syncChatMessages({ fullScan = false } = {}) {
     syncNativeCommentEditor();
     syncSearchView();
     if (syncDetailDrawer()) return;
@@ -2613,86 +2898,66 @@ export function startBaselineRuntime(options = {}) {
       return;
     }
     syncSceneCards(body);
-    const tweets = [];
-    let prevT = null;
-    let threadRun = 0;
-    const ownerLast = /* @__PURE__ */ new Map();
-    for (const article of allTweetArticles()) {
-      const t = extractTweet(article);
-      if (!t) continue;
-      if (seen.has(t.id)) {
-        const oldEl = body.querySelector(`.im-msg[data-id="${t.id}"]`);
-        let needRebuild = false;
-        if (oldEl) {
-          if (t.translated !== void 0 && oldEl.dataset.translated !== String(t.translated ? "1" : "0")) needRebuild = true;
-          const ps = photosOf(t);
-          if (!needRebuild && ps.length) {
-            const dom = [...oldEl.querySelectorAll(".im-msg-photos img")].map((i) => i.src || "");
-            if (dom.length !== ps.length || !dom.every((s, i) => s === ps[i])) needRebuild = true;
-          }
-          if (!needRebuild && t.avatar && oldEl.querySelector(".im-msg-avatar.is-text-avatar, .im-msg-avatar.is-grid-mask")) {
-            needRebuild = true;
-          }
-          if (needRebuild) {
-            oldEl.outerHTML = msgHtml(t);
-            prevT = t;
-          } else {
-            syncMsgToolStates(oldEl, t);
-          }
-        }
-        continue;
-      }
-      seen.add(t.id);
-      if (t.replyTo && ownerLast.has(t.replyTo)) {
-        const ref = ownerLast.get(t.replyTo);
-        if (ref) {
-          t.replyRef = {
-            handle: t.replyTo,
-            href: ref.href || "",
-            snippet: ref.snippet
-          };
-        }
-      }
-      const last = ownerLast.get(t.handle || "");
-      ownerLast.set(t.handle || "", {
-        href: t.href || "",
-        snippet: (last == null ? void 0 : last.snippet) || snip(t.text || "")
-      });
-      t.threadIdx = 0;
-      if (prevT && t.handle && t.handle === prevT.handle) {
-        const d0 = prevT.datetime ? new Date(prevT.datetime).getTime() : 0;
-        const d1 = t.datetime ? new Date(t.datetime).getTime() : 0;
-        if (d0 && d1 && d1 >= d0 && d1 - d0 < 9e4) threadRun += 1;
-        else threadRun = 0;
-      } else {
-        threadRun = 0;
-      }
-      if (threadRun > 0) t.threadIdx = threadRun + 1;
-      tweets.push(t);
-      prevT = t;
+
+    const shouldFull = fullScan || !feedEngine.isInitialized();
+    const res = shouldFull
+      ? feedEngine.runFullScan(document, { routeKind: routeKind(), includeCurrentVideo: true })
+      : feedEngine.flushIncremental({
+          routeKind: routeKind(),
+          virtualScrollActive: isVirtualScrollContext()
+        });
+
+    if (res.batchCompleted) {
+      clearBatchFallbackTimer();
     }
-    if (!tweets.length && !body.childElementCount) {
-      const hasLoginBtn = !!document.querySelector(".login-btn, [class*='login-btn']");
-      body.innerHTML = `<div class="im-chat-empty">
-      <p>正在同步${escapeHtml(pinnedById(chatIdFromRoute()).handle || "B站推荐流")}…</p>
-      ${hasLoginBtn ? '<p style="font-size:12px;color:var(--im-text-3);margin-top:6px;">检测到未登录状态，点击下方按钮唤起登录：</p><button type="button" class="im-guide-btn" data-act="relogin" style="margin-top:8px;">呼起登录</button>' : '<p style="font-size:12px;color:var(--im-text-3);margin-top:6px;">如果一直无内容，请点击刷新重试或检查B 站登录状态</p><button type="button" class="im-guide-btn" data-act="refresh-feed" style="margin-top:8px;">刷新信息流</button>'}
-    </div>`;
-      (_a = body.querySelector('[data-act="relogin"]')) == null ? void 0 : _a.addEventListener("click", () => {
-        if (!clickNativeLogin()) ;
-      });
-      (_b = body.querySelector('[data-act="refresh-feed"]')) == null ? void 0 : _b.addEventListener("click", () => {
-        refreshHomeFeed();
-      });
+
+    const me = nativeProfilePath();
+    const escId = (id) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : String(id).replace(/"/g, '\\"'));
+
+    if (res.added.length || res.updated.length) {
+      const emptyEl = body.querySelector(".im-chat-empty");
+      if (emptyEl) emptyEl.remove();
+    }
+
+    for (const ch of res.updated) {
+      const t = ch.item;
+      seen.add(t.id);
+      const oldEl = body.querySelector(`.im-msg[data-id="${escId(t.id)}"]`);
+      if (oldEl) {
+        patchFeedMsgEl(oldEl, t);
+      } else {
+        if (me && t.handle && me.replace(/^\//, "") === t.handle) t.mine = true;
+        body.insertAdjacentHTML("beforeend", msgHtml(t));
+      }
+    }
+
+    for (const t of res.added) {
+      seen.add(t.id);
+      if (me && t.handle && me.replace(/^\//, "") === t.handle) t.mine = true;
+      if (!body.querySelector(`.im-msg[data-id="${escId(t.id)}"]`)) {
+        body.insertAdjacentHTML("beforeend", msgHtml(t));
+      }
+    }
+
+    for (const recycledId of res.recycled) {
+      const oldEl = body.querySelector(`.im-msg[data-id="${escId(recycledId)}"]`);
+      if (oldEl) oldEl.setAttribute("data-card-state", "recycled");
+    }
+
+    for (const removedId of res.removed) {
+      seen.delete(removedId);
+      const oldEl = body.querySelector(`.im-msg[data-id="${escId(removedId)}"]`);
+      if (oldEl) oldEl.remove();
+    }
+
+    if (!body.querySelector(".im-msg")) {
+      if (!feedEngine.isBatchActive() && !body.querySelector(".im-chat-empty")) {
+        body.innerHTML = emptyFeedPlaceholderHtml();
+      }
       return;
     }
-    if (!tweets.length) return;
-    (_c = body.querySelector(".im-chat-empty")) == null ? void 0 : _c.remove();
-    const me = nativeProfilePath();
-    for (const t of tweets) {
-      if (me && t.handle && me.replace(/^\//, "") === t.handle) t.mine = true;
-      body.insertAdjacentHTML("beforeend", msgHtml(t));
-    }
-    if (body.scrollHeight <= body.clientHeight + 120) loadMoreFeed();
+
+    if (res.added.length && body.scrollHeight <= body.clientHeight + 120) loadMoreFeed();
   }
   function nearBottom(el) {
     return el.scrollTop + el.clientHeight >= el.scrollHeight - 320;
@@ -2711,14 +2976,14 @@ export function startBaselineRuntime(options = {}) {
   function onChatScroll(e) {
     hideQuoteFloat();
     if (nearBottom(e.currentTarget)) {
-      loadMoreFeed();
+      loadMoreFeed(e.currentTarget.scrollTop > 0);
       scheduleFeedSync();
     }
   }
   function onChatWheel(e) {
     if (e.deltaY <= 0) return;
     if (nearBottom(e.currentTarget)) {
-      loadMoreFeed();
+      loadMoreFeed(true);
       scheduleFeedSync();
     }
   }
@@ -2873,14 +3138,18 @@ export function startBaselineRuntime(options = {}) {
     syncCommentThread();
   }
   function openTweetDetail(href, contextEl) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
-    if (!href) return;
-    const statusId = videoId(href);
-    if (!statusId) return;
-    if (((_a = currentVideo()) == null ? void 0 : _a.id) !== statusId) {
-      navigateX(href);
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
+    const target = parseVideoTarget(href);
+    if (!target) {
+      toast("视频链接无效或不受支持，请切回原版页面查看");
       return;
     }
+    if (!isSamePlaybackTarget(location.href, target.targetUrl)) {
+      saveVideoReturnOrigin(target);
+      navigateX(target.targetUrl);
+      return;
+    }
+    const statusId = target.contentId;
     const host = document.querySelector(".im-chat-body");
     const el = host && ensureDetailView();
     if (!el) return;
@@ -2894,20 +3163,22 @@ export function startBaselineRuntime(options = {}) {
       const replyBtn = ctx.querySelector("[data-action='thread']");
       pt = {
         id: statusId || ctx.dataset.id,
-        name: ((_c = (_b = ctx.querySelector(".im-msg-name")) == null ? void 0 : _b.textContent) == null ? void 0 : _c.trim()) || "视频",
+        name: ((_b = (_a = ctx.querySelector(".im-msg-name")) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim()) || "视频",
         handle: ctx.dataset.handle || "",
         profileHref: ctx.dataset.profile || "",
         avatar: (avaImg == null ? void 0 : avaImg.getAttribute("src")) || (avaImg == null ? void 0 : avaImg.src) || "",
-        text: ((_e = (_d = ctx.querySelector(".im-tw-body")) == null ? void 0 : _d.textContent) == null ? void 0 : _e.trim()) || "",
+        text: ((_d = (_c = ctx.querySelector(".im-tw-body")) == null ? void 0 : _c.textContent) == null ? void 0 : _d.trim()) || "",
         photos,
         images: photos,
-        likeCount: ((_f = likeBtn == null ? void 0 : likeBtn.querySelector(".im-tool-num")) == null ? void 0 : _f.textContent) || "",
-        rtCount: ((_g = repostBtn == null ? void 0 : repostBtn.querySelector(".im-tool-num")) == null ? void 0 : _g.textContent) || "",
-        replyCount: ((_h = replyBtn == null ? void 0 : replyBtn.querySelector(".im-tool-num")) == null ? void 0 : _h.textContent) || "",
+        likeCount: ((_e = likeBtn == null ? void 0 : likeBtn.querySelector(".im-tool-num")) == null ? void 0 : _e.textContent) || "",
+        rtCount: ((_f = repostBtn == null ? void 0 : repostBtn.querySelector(".im-tool-num")) == null ? void 0 : _f.textContent) || "",
+        replyCount: ((_g = replyBtn == null ? void 0 : replyBtn.querySelector(".im-tool-num")) == null ? void 0 : _g.textContent) || "",
         liked: (likeBtn == null ? void 0 : likeBtn.classList.contains("is-liked")) || false,
         retweeted: (repostBtn == null ? void 0 : repostBtn.classList.contains("is-retweeted")) || false,
-        href: ctx.dataset.href || href,
-        time: ((_j = (_i = ctx.querySelector(".im-msg-meta")) == null ? void 0 : _i.textContent) == null ? void 0 : _j.trim()) || ""
+        href: ctx.dataset.href || target.targetUrl,
+        part: ctx.dataset.part || target.part,
+        startTime: ctx.dataset.startTime || target.startTime,
+        time: ((_i = (_h = ctx.querySelector(".im-msg-meta")) == null ? void 0 : _h.textContent) == null ? void 0 : _i.trim()) || ""
       };
     }
     if (statusId) {
@@ -2921,7 +3192,7 @@ export function startBaselineRuntime(options = {}) {
           if (!pt.avatar) pt.avatar = fromArt.avatar;
           if (!pt.handle || pt.handle === "UP主") pt.handle = fromArt.handle;
           if (!pt.profileHref) pt.profileHref = fromArt.profileHref;
-          if (!((_k = pt.photos) == null ? void 0 : _k.length) && ((_l = fromArt.photos) == null ? void 0 : _l.length)) pt.photos = fromArt.photos;
+          if (!((_j = pt.photos) == null ? void 0 : _j.length) && ((_k = fromArt.photos) == null ? void 0 : _k.length)) pt.photos = fromArt.photos;
           if ((!pt.text || pt.text === "分享了一篇视频") && fromArt.text) pt.text = fromArt.text;
         }
       }
@@ -2932,25 +3203,25 @@ export function startBaselineRuntime(options = {}) {
           if (!pt) {
             pt = fromCached;
           } else {
-            if (fromCached.text && fromCached.text.length > (((_m = pt.text) == null ? void 0 : _m.length) || 0)) pt.text = fromCached.text;
-            if (((_n = fromCached.photos) == null ? void 0 : _n.length) && fromCached.photos.length > (((_o = pt.photos) == null ? void 0 : _o.length) || 0)) pt.photos = fromCached.photos;
+            if (fromCached.text && fromCached.text.length > (((_l = pt.text) == null ? void 0 : _l.length) || 0)) pt.text = fromCached.text;
+            if (((_m = fromCached.photos) == null ? void 0 : _m.length) && fromCached.photos.length > (((_n = pt.photos) == null ? void 0 : _n.length) || 0)) pt.photos = fromCached.photos;
             if (!pt.avatar && fromCached.avatar) pt.avatar = fromCached.avatar;
           }
         }
       }
     }
     setDetailOpen(true);
-    detailRenderedHref = (pt == null ? void 0 : pt.href) || href;
+    detailRenderedHref = (pt == null ? void 0 : pt.href) || target.targetUrl;
     console.info(`[xhs-im:detail-open] path=${location.pathname} href=${detailRenderedHref} statusId=${statusId} pt=${!!pt}`);
     const dbody = el.querySelector(".im-detail-body");
     const title = el.querySelector(".im-detail-title");
     const sub = el.querySelector(".im-detail-sub");
-    if (title) title.textContent = (pt == null ? void 0 : pt.name) || ((_p = pt == null ? void 0 : pt.author) == null ? void 0 : _p.name) || "视频详情";
-    if (sub) sub.textContent = ((_q = pt == null ? void 0 : pt.author) == null ? void 0 : _q.name) ? `@${pt.author.name} · 评论区` : (pt == null ? void 0 : pt.handle) ? `@${pt.handle} · 评论区` : "评论区";
-    dbody.dataset.sig = statusId || href;
+    if (title) title.textContent = (pt == null ? void 0 : pt.name) || ((_o = pt == null ? void 0 : pt.author) == null ? void 0 : _o.name) || "视频详情";
+    if (sub) sub.textContent = ((_p = pt == null ? void 0 : pt.author) == null ? void 0 : _p.name) ? `@${pt.author.name} · 评论区` : (pt == null ? void 0 : pt.handle) ? `@${pt.handle} · 评论区` : "评论区";
+    dbody.dataset.sig = target.targetUrl;
     dbody.innerHTML = (pt ? threadPinHtml(pt) : `<div class="im-chat-empty"><p>正在加载视频…</p></div>`) + `<div class="im-detail-loading">正在加载评论区…</div>`;
     if (statusId) {
-      const loadedHref = (pt == null ? void 0 : pt.href) || href;
+      const loadedHref = detailRenderedHref;
       const failView = (what) => {
         console.warn(`[xhs-im:detail] 加载失败(${what}) id=${statusId}`);
         const loading = dbody.querySelector(".im-detail-loading");
@@ -2959,10 +3230,10 @@ export function startBaselineRuntime(options = {}) {
           return;
         }
         dbody.innerHTML = `<div class="im-chat-empty"><p>该视频加载失败（${escapeHtml(what)}）</p>
-        <a class="im-native-open" href="${escapeHtml(href || `/video/${statusId}/`)}" target="_blank" rel="noopener">在B 站打开</a></div>`;
+        <a class="im-native-open" href="${escapeHtml(target.targetUrl)}" target="_blank" rel="noopener">在B 站打开</a></div>`;
       };
       fetchTweetDetail(statusId).then((detail) => {
-        if (detailView !== el || !el.classList.contains("is-open") || detailRenderedHref !== loadedHref && !detailRenderedHref.includes(statusId)) return;
+        if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
         if (detail) {
           try {
             lastThreadDetail = { id: statusId, detail };
@@ -3271,12 +3542,14 @@ export function startBaselineRuntime(options = {}) {
     }
     const video = e.target.closest(".im-video");
     if (video) {
+      var _vMsg;
       e.stopPropagation();
       if (video.classList.contains("is-playing") && e.target.closest("button, [role='button'], [role='slider'], input")) return;
       playInlineVideo(video, {
         src: video.dataset.src || "",
         poster: ((_a = video.querySelector("img")) == null ? void 0 : _a.src) || "",
-        tweetId: video.dataset.tweet || ""
+        tweetId: video.dataset.tweet || "",
+        href: video.dataset.href || ((_vMsg = video.closest(".im-msg, .im-thread-pin")) == null ? void 0 : _vMsg.dataset.href) || ""
       });
       return;
     }
@@ -3479,7 +3752,11 @@ export function startBaselineRuntime(options = {}) {
   }
   function closeDetailTo() {
     closeDetailDrawer();
-    if (statusInfo()) navigateX(pinnedById(chatIdFromRoute()).path);
+    if (statusInfo()) {
+      const ret = readVideoReturnOrigin();
+      const target = resolveSafeBilibiliUrl(ret == null ? void 0 : ret.returnUrl) || resolveChannelUrl(pinnedById(chatIdFromRoute()));
+      if (target) navigateX(target);
+    }
   }
   function ensureDetailView() {
     var _a, _b, _c;
@@ -3568,26 +3845,34 @@ export function startBaselineRuntime(options = {}) {
   }
   function syncDetailDrawer() {
     var _a;
-    if ((detailView == null ? void 0 : detailView.classList.contains("is-open")) && detailRenderedHref) {
-      const current = currentVideo();
-      if ((lastThreadDetail == null ? void 0 : lastThreadDetail.id) === (current == null ? void 0 : current.id)) {
-        const old = lastThreadDetail.detail.pin;
-        if (["text", "name", "avatar", "time", "viewCount", "likeCount", "rtCount"].some((k) => current[k] !== (old == null ? void 0 : old[k]))) {
-          lastThreadDetail.detail.pin = current;
-          renderDetailThread(lastThreadDetail.detail);
-        }
-        applyCommentBatch(lastThreadDetail.id, collectNoteComments(lastThreadDetail.id));
-      }
-      return true;
-    }
     const status = statusInfo();
+    if ((detailView == null ? void 0 : detailView.classList.contains("is-open")) && detailRenderedHref) {
+      if (!status) {
+        closeDetailDrawer();
+        return false;
+      }
+      if (!isSamePlaybackTarget(detailRenderedHref, location.href)) {
+        closeDetailDrawer();
+      } else {
+        const current = currentVideo();
+        if ((lastThreadDetail == null ? void 0 : lastThreadDetail.id) === (current == null ? void 0 : current.id)) {
+          const old = lastThreadDetail.detail.pin;
+          if (["text", "name", "avatar", "time", "viewCount", "likeCount", "rtCount", "href"].some((k) => current[k] !== (old == null ? void 0 : old[k]))) {
+            lastThreadDetail.detail.pin = current;
+            renderDetailThread(lastThreadDetail.detail);
+          }
+          applyCommentBatch(lastThreadDetail.id, collectNoteComments(lastThreadDetail.id));
+        }
+        return true;
+      }
+    }
     if (status && !currentVideo()) return false;
     if (!status) {
       if (detailView == null ? void 0 : detailView.classList.contains("is-open")) console.info(`[xhs-im:drawer] closing: path=${location.pathname} statusInfo=null detailHref=${detailRenderedHref}`);
       closeDetailDrawer();
       return false;
     }
-    if ((detailView == null ? void 0 : detailView.classList.contains("is-open")) && detailRenderedHref && detailRenderedHref.includes(status.id)) return true;
+    if ((detailView == null ? void 0 : detailView.classList.contains("is-open")) && detailRenderedHref && isSamePlaybackTarget(detailRenderedHref, location.href)) return true;
     const host = document.querySelector(".im-chat-body");
     if (!host) return true;
     const el = ensureDetailView();
@@ -3600,20 +3885,28 @@ export function startBaselineRuntime(options = {}) {
       const cached = getCachedNoteFromState(status.id);
       if (cached) pt = pinFromNoteObject(cached, status.id);
     }
-    detailRenderedHref = `/video/${status.id}/`;
+    const curTarget = parseVideoTarget(location.href);
+    detailRenderedHref = (curTarget == null ? void 0 : curTarget.targetUrl) || (pt == null ? void 0 : pt.href) || `/video/${status.id}/`;
+    if (pt && curTarget) {
+      pt.href = curTarget.targetUrl;
+      pt.targetUrl = curTarget.targetUrl;
+      pt.part = curTarget.part;
+      pt.startTime = curTarget.startTime;
+      pt.hash = curTarget.hash;
+    }
     const title = el.querySelector(".im-detail-title");
     const sub = el.querySelector(".im-detail-sub");
     if (title) title.textContent = (pt == null ? void 0 : pt.name) || "视频详情";
     if (sub) sub.textContent = (pt == null ? void 0 : pt.handle) ? `@${pt.handle} · 评论区` : "评论区";
-    if (dbody && (dbody.dataset.sig || "") !== String(status.id)) {
-      dbody.dataset.sig = String(status.id);
+    if (dbody && (dbody.dataset.sig || "") !== String(detailRenderedHref)) {
+      dbody.dataset.sig = String(detailRenderedHref);
       dbody.innerHTML = (pt ? threadPinHtml(pt) : `<div class="im-chat-empty"><p>正在加载视频…</p></div>`) + `<div class="im-detail-loading">正在加载评论区…</div>`;
       if (pt) (_a = dbody.querySelector(".im-thread-pin")) == null ? void 0 : _a.setAttribute("data-pin-id", status.id);
-      const loadedHref = `/video/${status.id}/`;
+      const loadedHref = detailRenderedHref;
       const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
       fetchTweetDetail(status.id).then((detail) => {
         if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
-        if (detailView !== el || !el.classList.contains("is-open") || detailRenderedHref !== loadedHref && !detailRenderedHref.includes(status.id)) return;
+        if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
         if (detail) {
           try {
             lastThreadDetail = { id: String(status.id), detail };
@@ -3644,6 +3937,7 @@ export function startBaselineRuntime(options = {}) {
   }
   function removeChatPanel() {
     var _a;
+    clearBatchFallbackTimer();
     closeColleagueChat();
     restoreNativeCommentEditor();
     closeCommentThread();
@@ -3651,14 +3945,17 @@ export function startBaselineRuntime(options = {}) {
     detailView == null ? void 0 : detailView.remove();
     detailView = null;
     seen.clear();
+    feedEngine.reset();
   }
   function resetChatMessages() {
+    clearBatchFallbackTimer();
     closeDetailDrawer();
     closeImVideoModal();
     seen.clear();
+    feedEngine.reset();
     const feed = document.querySelector(".im-feed-col");
     if (feed) feed.innerHTML = "";
-    syncChatMessages();
+    syncChatMessages({ fullScan: true });
   }
   function railIcon(key) {
     return getSkinIcon(key);
@@ -3791,6 +4088,8 @@ export function startBaselineRuntime(options = {}) {
     }
   }
   let filterUnread = false;
+  let listImeComposing = false;
+  let listImeEndedAt = 0;
   function ensureListPanel() {
     let panel = document.querySelector(".im-list-panel");
     if (!panel) {
@@ -3799,6 +4098,18 @@ export function startBaselineRuntime(options = {}) {
       (document.body || document.documentElement).appendChild(panel);
       panel.addEventListener("click", onListClick);
       panel.addEventListener("keydown", onListKeydown);
+      panel.addEventListener("compositionstart", (e) => {
+        if (e.target.closest(".im-list-search-input")) listImeComposing = true;
+      });
+      panel.addEventListener("compositionend", (e) => {
+        if (e.target.closest(".im-list-search-input")) {
+          listImeComposing = false;
+          listImeEndedAt = Date.now();
+        }
+      });
+      panel.addEventListener("focusout", (e) => {
+        if (e.target.closest(".im-list-search-input")) listImeComposing = false;
+      });
     }
     renderListHeader(panel);
     renderListBody(panel);
@@ -3884,9 +4195,10 @@ export function startBaselineRuntime(options = {}) {
     {
       for (const p of filterUnread ? [] : PINNED) {
         const name = displayTitle("pin:" + p.id, p.name);
+        const targetHref = resolveChannelUrl(p) || resolveSafeBilibiliUrl(p.path) || p.path;
         rows.push(convRow({
           id: p.id,
-          href: p.path,
+          href: targetHref,
           name,
           preview: p.preview,
           time: p.id === active2 ? "现在" : "",
@@ -3922,13 +4234,16 @@ export function startBaselineRuntime(options = {}) {
   function onListKeydown(e) {
     const input = e.target.closest(".im-list-search-input");
     if (!input || e.key !== "Enter") return;
+    if (e.isComposing || e.keyCode === 229 || listImeComposing || Date.now() - listImeEndedAt < 40) {
+      e.preventDefault();
+      return;
+    }
     const kw = input.value.trim();
     if (!kw) return;
     e.preventDefault();
     input.blur();
     setChatId("search");
     navigateSearch(kw);
-    resetChatMessages();
   }
   function onListClick(e) {
     var _a;
@@ -3990,18 +4305,16 @@ export function startBaselineRuntime(options = {}) {
     }
     const pin = PINNED.find((p) => p.id === id);
     if (pin) {
+      const targetHref = resolveChannelUrl(pin) || pin.path;
       if (pin.id === "profile") {
         const p = nativeProfilePath();
-        navigateX(p || pin.path);
+        navigateX(p || targetHref);
       } else if (pin.id === chatIdFromRoute() && (routeKind() === "explore" || routeKind() === "channel")) {
-        refreshHomeFeed();
+        refreshHomeFeed({ allowReloadFallback: true });
       } else {
-        navigateX(pin.path);
-        return;
+        navigateX(targetHref);
       }
-      resetChatMessages();
-      (_a = document.querySelector(".im-feed-col")) == null ? void 0 : _a.scrollTo(0, 0);
-      scheduleResetChatMessages([600, 1500]);
+      return;
     }
   }
   function refreshMaskedChrome() {
@@ -4226,7 +4539,7 @@ export function startBaselineRuntime(options = {}) {
     }
     if (window.top !== window.self) return;
     const version = USERSCRIPT_METADATA.version;
-    console.info(`[dingbili] v${version} (P1-02 lifecycle) loaded, skin=${currentSkinId()}`);
+    console.info(`[dingbili] v${version} (P1-04 feed/channels/search) loaded, skin=${currentSkinId()}`);
 
     function injectStyle() {
       let style = document.getElementById(STYLE_ID);
@@ -4305,23 +4618,45 @@ export function startBaselineRuntime(options = {}) {
       if (bodyObserverStarted || !document.body) return;
       bodyObserverStarted = true;
       let moTimer = 0;
+      let pendingDelta = { feed: false, header: false, detail: false, search: false };
       const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
       const mo = new MutationObserver((records2) => {
-        if (!records2.some((r) => {
-          var _a;
-          return !((_a = r.target.nodeType === 1 ? r.target : r.target.parentElement) == null ? void 0 : _a.closest(".im-chat-panel,.im-list-panel,.im-rail,.im-strip,.im-titlebar,.xim-skin-menu,.im-search-view,.im-create-menu,.im-img-modal,.im-video-modal"));
-        })) return;
-        if (getViewMode() !== "im" || routeKind() === "other") return;
+        const kind = routeKind();
+        if (getViewMode() !== "im" || kind === "other") return;
+        const delta = feedEngine.classifyMutations(records2, { routeKind: kind });
+        if (!delta.hasFeedDirty && !delta.hasHeaderDirty && !delta.hasDetailDirty && !delta.hasSearchDirty) {
+          return;
+        }
+        pendingDelta.feed = pendingDelta.feed || delta.hasFeedDirty;
+        pendingDelta.header = pendingDelta.header || delta.hasHeaderDirty;
+        pendingDelta.detail = pendingDelta.detail || delta.hasDetailDirty;
+        pendingDelta.search = pendingDelta.search || delta.hasSearchDirty;
         if (moTimer) return;
         moTimer = sessionScope.setTimeout(() => {
           moTimer = 0;
+          const work = pendingDelta;
+          pendingDelta = { feed: false, header: false, detail: false, search: false };
           if (!lifecycle || !lifecycle.isGenerationActive(reqGen)) return;
-          syncChatMessages();
-          syncListFromFeed();
-          refreshMe();
-        }, 200);
+          if (work.feed) {
+            syncChatMessages({ fullScan: false });
+          } else if (work.detail) {
+            syncDetailDrawer();
+          } else if (work.search) {
+            syncSearchView();
+          }
+          if (work.header) {
+            refreshMe();
+            syncListFromFeed();
+          }
+        }, 120);
       });
-      mo.observe(document.body, { childList: true, subtree: true });
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["href", "title", "src", "data-src"]
+      });
       sessionScope.addObserver(mo);
     }
 
@@ -4350,7 +4685,6 @@ export function startBaselineRuntime(options = {}) {
       const kind = routeKind();
       if (kind === "compose" || kind === "other") return;
       setChatId(chatIdFromRoute());
-      ensureShell();
       const pathKey = location.pathname + location.search;
       if (lastMountedPath !== pathKey) {
         const prev = lastMountedPath;
@@ -4358,13 +4692,14 @@ export function startBaselineRuntime(options = {}) {
         setChatId(chatIdFromRoute());
         if (prev !== pathKey) {
           closeColleagueChat();
-          resetChatMessages();
+          closeDetailDrawer();
+          closeImVideoModal();
+          seen.clear();
+          feedEngine.reset();
         }
       }
+      ensureShell();
       highlightRail();
-      ensureListPanel();
-      ensureChatPanel();
-      syncChatMessages();
       syncTitle();
     }
 
@@ -4398,9 +4733,14 @@ export function startBaselineRuntime(options = {}) {
       },
       onUnmountSession() {
         removeShell();
+        clearPending();
+        clearBatchFallbackTimer();
+        feedEngine.reset();
         bound = false;
         bound$1 = false;
         bound$2 = false;
+        listImeComposing = false;
+        searchImeComposing = false;
         lastMountedPath = "";
         bodyObserverStarted = false;
         bodyWaitScheduled = false;
@@ -4409,7 +4749,6 @@ export function startBaselineRuntime(options = {}) {
         commentPaging = false;
         scope = "";
         scopeHost = null;
-        pending = null;
         _feedSyncTimer = 0;
         quoteFloatHide = 0;
         activeSessionScope = null;
@@ -4431,6 +4770,17 @@ export function startBaselineRuntime(options = {}) {
         registeredThemes: activeRegistry.listThemes().map((t) => t.id),
         capabilities: activeSiteAdapter.getCapabilities(activeSiteAdapter.resolveRoute(window.location)),
         preferences: prefs.getSnapshot(),
+      }),
+      configurable: true,
+    });
+
+    Object.defineProperty(window, "__dingbiliNavigation", {
+      value: () => ({
+        route: activeSiteAdapter.resolveRoute(window.location),
+        currentTarget: parseVideoTarget(window.location.href),
+        returnOrigin: readVideoReturnOrigin(),
+        feedMetrics: feedEngine.getMetrics(),
+        searchState: searchActionState.getState(),
       }),
       configurable: true,
     });

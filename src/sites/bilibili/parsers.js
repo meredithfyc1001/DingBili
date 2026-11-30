@@ -1,7 +1,27 @@
 import { CHANNELS } from './config.js';
 import { escapeHtml, formatCount, hashStr, parseCountValue, stripText } from '../../core/format.js';
+import {
+  buildSearchUrl,
+  isSamePlaybackTarget,
+  parseSeasonTarget,
+  parseVideoTarget,
+  resolveChannelUrl,
+  resolveSafeBilibiliUrl,
+} from './urls.js';
 
-export { escapeHtml, formatCount, hashStr, parseCountValue, stripText };
+export {
+  buildSearchUrl,
+  escapeHtml,
+  formatCount,
+  hashStr,
+  isSamePlaybackTarget,
+  parseCountValue,
+  parseSeasonTarget,
+  parseVideoTarget,
+  resolveChannelUrl,
+  resolveSafeBilibiliUrl,
+  stripText,
+};
 
 export function channelFromPath(pathname = typeof location !== 'undefined' ? location.pathname : '') {
   const path = String(pathname || '').replace(/\/+$/, '');
@@ -20,25 +40,13 @@ export function routeKind(
 }
 
 export function seasonId(href) {
-  try {
-    const u = new URL(href, 'https://www.bilibili.com');
-    if (u.hostname !== 'www.bilibili.com' || u.protocol !== 'https:') return '';
-    return u.pathname.match(/^\/bangumi\/(?:play\/(ss\d+|ep\d+)|media\/(md\d+))\/?$/)?.slice(1).find(Boolean) || '';
-  } catch {
-    return '';
-  }
+  return parseSeasonTarget(href)?.contentId || '';
 }
 
 export const text = (root, selector) => root?.querySelector(selector)?.textContent?.trim() || '';
 
 export function videoId(href) {
-  try {
-    const u = new URL(href, 'https://www.bilibili.com');
-    if (u.hostname !== 'www.bilibili.com' || u.protocol !== 'https:') return '';
-    return u.pathname.match(/^\/video\/(BV[0-9A-Za-z]{10}|av\d+)(?:\/|$)/)?.[1] || '';
-  } catch {
-    return '';
-  }
+  return parseVideoTarget(href)?.contentId || '';
 }
 
 export function safeImage(src) {
@@ -52,25 +60,35 @@ export function safeImage(src) {
   }
 }
 
-export function extractTweet(article, { getCurrentVideo, getSeasonCardData } = {}) {
+export function extractTweet(article, { getCurrentVideo, getSeasonCardData, sourceLabel = '' } = {}) {
   if (!article) return null;
   if (article.id === 'viewbox_report') return getCurrentVideo ? getCurrentVideo() : null;
   if (typeof article.matches === 'function' && article.matches('a[href*="/bangumi/"]')) {
     return getSeasonCardData ? getSeasonCardData(article) : null;
   }
-  const a =
-    article.querySelector('h3 a[href], a.title[href], .info a[href]') ||
-    [...article.querySelectorAll('a[href]')].find((a2) => videoId(a2.href));
-  const id = videoId(a?.href);
-  if (!id) return null;
+  const primaryLink = article.querySelector('h3 a[href], a.title[href], .info a[href]');
+  let target = parseVideoTarget(primaryLink?.getAttribute?.('href') || primaryLink?.href || '');
+  let a = target ? primaryLink : null;
+  if (!target) {
+    for (const cand of article.querySelectorAll('a[href]')) {
+      const parsedTarget = parseVideoTarget(cand.getAttribute?.('href') || cand.href || '');
+      if (parsedTarget) {
+        target = parsedTarget;
+        a = cand;
+        break;
+      }
+    }
+  }
+  if (!target || !a) return null;
   const titleNode = article.querySelector('h3, .title, .bili-video-card__info--tit, .bili-video-card__title, .video-name');
   const title =
-    titleNode?.getAttribute('title')?.trim() ||
+    titleNode?.getAttribute?.('title')?.trim() ||
     titleNode?.textContent?.trim() ||
-    a.getAttribute('title') ||
-    a.textContent.trim();
+    a.getAttribute?.('title')?.trim() ||
+    a.textContent?.trim() ||
+    '';
   if (!title) return null;
-  const profile = article.querySelector('a[href*="space.bilibili.com"]')?.href || '';
+  const profile = resolveSafeBilibiliUrl(article.querySelector('a[href*="space.bilibili.com"]')?.href || '');
   const img = article.querySelector('.bili-video-card__cover img, .picture img, .pic img, img');
   const stat = article.querySelector('.bili-video-card__stats--text');
   const channelAuthor = text(article, '.bili-video-card__author');
@@ -78,8 +96,14 @@ export function extractTweet(article, { getCurrentVideo, getSeasonCardData } = {
     /^(.*?)\s*·\s*(\d{2}-\d{2}|\d{4}-\d{2}-\d{2}|\d+小时前|\d+分钟前|昨天|刚刚)$/,
   );
   return {
-    id,
-    href: `https://www.bilibili.com/video/${id}/`,
+    id: target.contentId,
+    contentId: target.contentId,
+    href: target.targetUrl,
+    targetUrl: target.targetUrl,
+    part: target.part,
+    startTime: target.startTime,
+    hash: target.hash,
+    sourceLabel: String(sourceLabel || ''),
     text: title,
     name:
       channelDate?.[1].trim() ||

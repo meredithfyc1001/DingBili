@@ -234,22 +234,14 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       });
       await expect(page.locator('.im-msg')).toHaveCount(2);
 
-      // KF-06 KNOWN FAILURE BASELINE (to be fixed in P1-04):
-      // Rename first card and remove second card; after 600ms, both old messages remain unchanged
+      // KF-06 FIXED in P1-04: in-place rename updates bubble and host card removal cleans feed item
       await page.evaluate(() => {
         window.__fixture.renameFirstCard('已修改的新标题');
         window.__fixture.removeCardById('BV2cd2345678');
       });
-      await page.waitForTimeout(600);
-      const msgsAfterEdit = await page.evaluate(() =>
-        [...document.querySelectorAll('.im-msg')].map((el) => ({
-          id: el.dataset.id,
-          text: el.textContent,
-        })),
-      );
-      expect(msgsAfterEdit.length).toBe(2);
-      expect(msgsAfterEdit[0].text).toContain('首页样本视频一');
-      expect(msgsAfterEdit[0].text).not.toContain('已修改的新标题');
+      await expect.poll(() =>
+        page.evaluate(() => [...document.querySelectorAll('.im-msg')].map((el) => el.textContent || '')),
+      ).toEqual([expect.stringContaining('已修改的新标题')]);
 
       // PB-08: Colleague chat bounds (101 messages -> 100 kept, 5050 chars -> truncated to 5000) & isolation
       await page.locator('[data-id="fake:0"]').first().click();
@@ -388,12 +380,14 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await expect(page.locator('.im-search-results')).toContainText('音乐样本第二页视频');
       expect(await page.evaluate(() => window.__fixture.nextClicks)).toBe(1);
 
-      // KF-04 KNOWN FAILURE BASELINE (to be fixed in P1-04):
-      // Group tab builds broken double-prefixed URL with hostname www.bilibili.comhttps
+      // KF-04 FIXED in P1-04: group tab resolves valid https://www.bilibili.com/c/music/ URL
       await page.locator('[data-search-tab="群组"]').click();
       const groupHref = await page.locator('.im-search-results a[href]').first().getAttribute('href');
       expect(groupHref).toBeTruthy();
-      expect(new URL(groupHref).hostname).toBe('www.bilibili.comhttps');
+      const parsedGroup = new URL(groupHref);
+      expect(parsedGroup.protocol).toBe('https:');
+      expect(parsedGroup.hostname).toBe('www.bilibili.com');
+      expect(parsedGroup.pathname).toBe('/c/music/');
 
       // Close search -> background chat panel inert cleared
       await page.locator('[data-search-close]').click();
@@ -596,9 +590,9 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
         });
 
         expect(metrics.idle).toEqual({ cardQueryCount: 0, titleQueryCount: 0 });
-        // KF-07 KNOWN FAILURE BASELINE (to be reduced to titleQueryCount === 0 in P1-04):
-        expect(metrics.afterMutation.cardQueryCount).toBe(1);
-        expect(metrics.afterMutation.titleQueryCount).toBe(count);
+        // KF-07 FIXED in P1-04: unrelated span triggers zero full-card queries and zero title re-reads
+        expect(metrics.afterMutation.cardQueryCount).toBe(0);
+        expect(metrics.afterMutation.titleQueryCount).toBe(0);
         expect(pageErrors).toEqual([]);
       } finally {
         await context.close();
