@@ -22,8 +22,8 @@
 | **A04-REAL-TM-SYNTHETIC** 真实 Chrome + Tampermonkey 合成样本 | 真实脚本管理器 | **PASS** | 隔离 Chrome `158.0.8127.37` + 篡改猴 `5.5.1`（MV3，SHA-256 精确一致）执行 `npm.cmd run test:tm:chrome`：`metadataParsedInInstallDialog: PASS`、`mainSiteMatch` (`shells: 1, msgCount: 1`)、`searchSubdomainMatch` (`searchViews: 1`)、`iframeNoframes` (`topShells: 1, childShells: 0`)、`unsupportedRouteNative`、`disabledRestoresNative`、`reenabledRemountsSingleShell` 全部 **PASS**，`pageErrors: []`。 |
 | **A04-REAL-TM-LIVE** 真实 Chrome + Tampermonkey 匿名只读 B 站 | 真实站点兼容 | **PASS** | 同次 `test:tm:chrome`：`wwwEnabled`（`shells: 1`, `msgCount: 8`, `title: "推荐流 - 钉钉"`）、`searchEnabled`（`searchViews: 1`, `title: "搜索 - 钉钉"`）、`wwwDisabledNative`（`shells: 0`, `hasNativeHeader: true`）均 **PASS**。（注：B 站匿名第三方网络请求自发报错 `Failed to fetch` 共 6 条已独立记录，未计入合成页零报错结果。） |
 | **A04-FIREFOX** Firefox 浏览器验证 | `P1-08` 安装矩阵 | **NOT TESTED** | 本机无 Firefox，按依赖规划在 P1-08 统一验收。 |
-| **A04-CI-LOCAL** 本地 CI 等价流水线 | `.github/workflows/ci.yml` | **PENDING** | 待提交代码后执行并记录。 |
-| **A04-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PENDING** | 待推送并创建 PR 后记录 Run/Job ID。 |
+| **A04-CI-LOCAL** 本地 CI 等价流水线 | `.github/workflows/ci.yml` | **PASS** | 基于提交 `e2b6b4f`（代码冻结面）执行 `npm.cmd run build`、`git diff --exit-code dist/DingBili.user.js`、`npm.cmd run test:unit`（24/24 PASS）与 `npm.cmd run verify:repro`（PASS）全部退出码 `0`。 |
+| **A04-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PASS** | PR [#4](https://github.com/meredithfyc1001/DingBili/pull/4)（`head_sha: e2b6b4f1dd0adc44ad8e9fe52f02d4a30d789569`）：`push` Run `#19`（ID `46352158090`，Job `141627915557`，标准 `ubuntu-latest`）与 `pull_request` Run `#20`（ID `46352664224`，Job `141629497131`，标准 `ubuntu-latest`）均为 **`conclusion: success`**。 |
 
 ---
 
