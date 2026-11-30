@@ -109,9 +109,11 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await expect(page.locator('.im-chat-panel')).toBeVisible();
       await expect(page.locator('.im-msg')).toHaveCount(1);
 
-      // KF-03 baseline: default skin on clean profile is currently feishu
-      const initialSkin = await page.evaluate(() => document.documentElement.dataset.imSkin || localStorage.getItem('bilishu-im-skin') || 'feishu');
-      expect(initialSkin).toBe('feishu');
+      // KF-03 fixed in P1-03: clean default skin on www.bilibili.com is now dingtalk
+      const initialSkin = await page.evaluate(
+        () => window.__dingbiliAdapters?.()?.themeId || document.documentElement.getAttribute('data-xim-skin'),
+      );
+      expect(initialSkin).toBe('dingtalk');
 
       const measureLayout = () =>
         page.evaluate(() => {
@@ -123,7 +125,7 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
           };
           return {
             title: document.title,
-            skin: localStorage.getItem('bilishu-im-skin') || 'feishu',
+            skin: window.__dingbiliAdapters?.()?.themeId || document.documentElement.getAttribute('data-xim-skin'),
             titlebarH: rect('.im-titlebar').h,
             railW: rect('.im-rail').w,
             listW: rect('.im-list-panel').w,
@@ -135,19 +137,11 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       const selectSkinViaMenu = async (skinId) => {
         await page.locator('.xim-skin-btn').first().click();
         await expect(page.locator('.xim-skin-menu')).toBeVisible();
-        await Promise.all([
-          page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
-          page.locator(`.xim-skin-menu [data-skin="${skinId}"]`).click(),
-        ]);
+        await page.locator(`.xim-skin-menu [data-skin="${skinId}"]`).click();
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-xim-skin'))).toBe(skinId);
         await expect(page.locator('.im-chat-panel')).toBeVisible();
       };
 
-      const feishuGeom = await measureLayout();
-      expect(feishuGeom.railW).toBe(230);
-      expect(feishuGeom.listW).toBe(360);
-      expect(feishuGeom.stripW).toBe(48);
-
-      await selectSkinViaMenu('dingtalk');
       const dingtalkGeom = await measureLayout();
       expect(dingtalkGeom.skin).toBe('dingtalk');
       expect(dingtalkGeom.titlebarH).toBe(40);
@@ -161,7 +155,13 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await page.locator('.im-titlebar .me-chip').click();
       await page.waitForTimeout(150);
       expect(page.url()).toBe(beforeAvatarUrl);
-      expect(await page.evaluate(() => localStorage.getItem('bilishu-im-view') || 'im')).toBe('im');
+      expect(await page.evaluate(() => window.__dingbiliAdapters?.()?.preferences?.viewMode || 'im')).toBe('im');
+
+      await selectSkinViaMenu('feishu');
+      const feishuGeom = await measureLayout();
+      expect(feishuGeom.railW).toBe(230);
+      expect(feishuGeom.listW).toBe(360);
+      expect(feishuGeom.stripW).toBe(48);
 
       await selectSkinViaMenu('wecom');
       const wecomGeom = await measureLayout();
@@ -192,7 +192,8 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await page.locator('.xim-fab').click();
       await expect(page.locator('.im-chat-panel')).toBeVisible();
       await expect(page.locator('.xim-fab')).toHaveCount(0);
-      expect(await page.evaluate(() => localStorage.getItem('bilishu-im-skin'))).toBe('dingtalk');
+      expect(await page.evaluate(() => window.__dingbiliAdapters?.()?.themeId)).toBe('dingtalk');
+      expect(await page.evaluate(() => localStorage.getItem('bilishu-im-skin'))).toBeNull();
 
       // KF-12 KNOWN FAILURE BASELINE (to be fixed in P1-07):
       // At 900x800 on DingTalk, clicking fake:0 inserts .im-colleague-view but width is 0 because im-topic-open is never toggled
@@ -375,10 +376,10 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await page.goto('https://search.bilibili.com/all?keyword=%E9%9F%B3%E4%B9%90', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.im-search-view')).toBeVisible();
 
-      // KF-03 KNOWN FAILURE BASELINE (to be fixed in P1-03/P1-04): search origin defaults to feishu instead of dingtalk
-      const searchSkin = await page.evaluate(() => localStorage.getItem('bilishu-im-skin') || 'feishu');
-      expect(searchSkin).toBe('feishu');
-      expect(await page.title()).toContain('飞书');
+      // P1-03 fixed clean search origin default to dingtalk; P1-04 remains responsible for cross-origin sourceSkin inheritance
+      const searchSkin = await page.evaluate(() => window.__dingbiliAdapters?.()?.themeId || document.documentElement.getAttribute('data-xim-skin'));
+      expect(searchSkin).toBe('dingtalk');
+      expect(await page.title()).toContain('钉钉');
 
       // PB-05: Switch to 视频 tab, click next page -> native handler fires exactly once, page 2 appears
       await page.locator('[data-search-tab="视频"]').click();
