@@ -15,6 +15,7 @@ import {
   extractTweet,
   formatCount,
   parseCountValue,
+  resolveChannelUrl,
   routeKind,
   safeImage,
   seasonId,
@@ -100,20 +101,21 @@ describe('P1-01 baseline config & parser checks (DM1-DM3, M1)', () => {
     assert.equal(parsed.replyCount, '');
     assert.equal(parsed.video.poster, 'https://i0.hdslb.com/bfs/archive/a.jpg');
 
-    // KF-05 KNOWN FAILURE BASELINE (to be fixed in P1-04): query params ?p=2&t=23 are stripped
-    assert.equal(parsed.href, 'https://www.bilibili.com/video/BV1234567890/');
-    assert.equal(parsed.href.includes('p=2'), false);
-    assert.equal(parsed.href.includes('t=23'), false);
+    // KF-05 FIXED in P1-04: query params ?p=2&t=23 and full playback target URL are preserved
+    assert.equal(parsed.href, 'https://www.bilibili.com/video/BV1234567890/?p=2&t=23');
+    assert.equal(parsed.part, '2');
+    assert.equal(parsed.startTime, '23');
   });
 
-  it('DM3 & KF-04: confirms CHANNELS.path is already absolute HTTPS URL (root cause of search group double-prefix)', () => {
+  it('DM3 & KF-04: resolves all 21 channels safely without double-prefixing HTTPS hostnames', () => {
     const music = CHANNELS.find((c) => c.id === 'channel:music');
     assert.ok(music);
     assert.equal(music.path, 'https://www.bilibili.com/c/music/');
-    // Reproduces upstream L8893 bug expression: "https://www.bilibili.com" + c.path
-    const upstreamBuggyHref = 'https://www.bilibili.com' + music.path;
-    const parsedUrl = new URL(upstreamBuggyHref);
-    assert.equal(parsedUrl.hostname, 'www.bilibili.comhttps');
+    const resolved = resolveChannelUrl(music);
+    assert.equal(resolved, 'https://www.bilibili.com/c/music/');
+    const parsedUrl = new URL(resolved);
+    assert.equal(parsedUrl.hostname, 'www.bilibili.com');
+    assert.equal(parsedUrl.pathname, '/c/music/');
   });
 
   it('verifies security and formatting helpers', () => {

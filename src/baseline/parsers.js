@@ -6,8 +6,14 @@ export {
   stripText,
 } from '../core/format.js';
 export {
+  buildSearchUrl,
   channelFromPath,
   extractTweet,
+  isSamePlaybackTarget,
+  parseSeasonTarget,
+  parseVideoTarget,
+  resolveChannelUrl,
+  resolveSafeBilibiliUrl,
   routeKind,
   safeImage,
   seasonId,

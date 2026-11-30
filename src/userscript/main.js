@@ -1,5 +1,9 @@
 import { startBaselineRuntime } from '../baseline/legacy-runtime.js';
-import { createPreferenceStore } from '../core/preferences.js';
+import {
+  createPreferenceStore,
+  parseSourceSkinFromHash,
+  stripSourceSkinFromHash,
+} from '../core/preferences.js';
 import { createAdapterRegistry } from '../core/registry.js';
 import { createBilibiliSiteAdapter } from '../sites/bilibili/adapter.js';
 import { DEFAULT_THEME_ID, registerDefaultThemes } from '../themes/index.js';
@@ -31,11 +35,31 @@ function bootstrapDingBili() {
     origin = '';
   }
 
+  const rawHash = win.location?.hash || '';
+  const sourceSkin = parseSourceSkinFromHash(rawHash);
+
   const preferences = createPreferenceStore({
     storage: safeLocalStorage(win),
     origin,
+    sourceSkin,
     defaultSkin: DEFAULT_THEME_ID,
   });
+
+  const prefSnap = preferences.getSnapshot();
+  if (sourceSkin) {
+    if (!prefSnap.skinExplicit && prefSnap.skinSource === 'source') {
+      preferences.persistInheritedSkin(sourceSkin);
+    }
+    if (preferences.isStorageAvailable() || prefSnap.skinExplicit || prefSnap.viewModeExplicit) {
+      try {
+        const cleanedHash = stripSourceSkinFromHash(rawHash);
+        const nextUrl = (win.location?.pathname || '/') + (win.location?.search || '') + cleanedHash;
+        win.history?.replaceState?.(win.history.state ?? null, '', nextUrl);
+      } catch {
+        // Ignore history restriction on restricted documents
+      }
+    }
+  }
 
   startBaselineRuntime({ registry, siteAdapter, preferences });
 }

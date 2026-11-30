@@ -8,6 +8,7 @@
 export const PREFERENCES_KEY = 'dingbili-prefs-v1';
 export const PREFERENCES_SCHEMA_VERSION = 1;
 export const DEFAULT_SKIN_ID = 'dingtalk';
+export const SOURCE_SKIN_HASH_KEY = 'dingbili_skin';
 
 export const VALID_SKIN_IDS = Object.freeze(['dingtalk', 'feishu', 'wecom']);
 export const VALID_VIEW_MODES = Object.freeze(['im', 'native']);
@@ -34,6 +35,49 @@ export function isValidViewMode(value) {
 
 export function isValidColorTheme(value) {
   return VALID_COLOR_THEMES.includes(value);
+}
+
+/**
+ * Strictly parses an allowlisted theme enum passed via URL hash handoff.
+ * Rejects 'native', unknown values, and any non-theme parameters.
+ */
+export function parseSourceSkinFromHash(hash = '') {
+  const raw = String(hash || '').replace(/^#/, '');
+  if (!raw) return null;
+  for (const part of raw.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    const key = eq >= 0 ? part.slice(0, eq) : part;
+    if (key !== SOURCE_SKIN_HASH_KEY) continue;
+    const rawVal = eq >= 0 ? part.slice(eq + 1) : '';
+    let decoded = rawVal;
+    try {
+      decoded = decodeURIComponent(rawVal);
+    } catch {
+      return null;
+    }
+    return isValidSkinId(decoded) ? decoded : null;
+  }
+  return null;
+}
+
+/**
+ * Strips only dingbili_skin=... from a URL hash while preserving unrelated fragment parts.
+ */
+export function stripSourceSkinFromHash(hash = '') {
+  const raw = String(hash || '');
+  if (!raw) return '';
+  const body = raw.startsWith('#') ? raw.slice(1) : raw;
+  if (!body) return '';
+  const kept = [];
+  for (const part of body.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    const key = eq >= 0 ? part.slice(0, eq) : part;
+    if (key === SOURCE_SKIN_HASH_KEY) continue;
+    kept.push(part);
+  }
+  return kept.length ? `#${kept.join('&')}` : '';
 }
 
 function safeReadKey(storage, key, warnings) {
@@ -166,6 +210,13 @@ export function resolveAppearanceSelection({
   if (!skinExplicit && isValidSkinId(sourceSkin)) {
     skin = sourceSkin;
     skinSource = 'source';
+  } else if (!skinExplicit && v1 && v1.skinExplicit === false) {
+    if (isValidSkinId(v1.skin)) {
+      skin = v1.skin;
+      skinSource = 'inherited';
+    } else if (v1.skin != null) {
+      warnings.push(`invalid-v1-inherited-skin:${String(v1.skin)}`);
+    }
   }
 
   // 3. Color theme resolution
@@ -277,6 +328,9 @@ export function createPreferenceStore({
     if (s.skinExplicit && s.skinSource === 'v1') {
       payload.skin = s.skin;
       payload.skinExplicit = true;
+    } else if (!s.skinExplicit && s.skinSource === 'inherited' && isValidSkinId(s.skin)) {
+      payload.skin = s.skin;
+      payload.skinExplicit = false;
     }
     if (s.viewModeExplicit && s.viewModeSource === 'v1') {
       payload.viewMode = s.viewMode;
@@ -347,6 +401,16 @@ export function createPreferenceStore({
     state.skin = id;
     state.skinExplicit = true;
     state.skinSource = 'v1';
+    persist();
+    notify();
+    return true;
+  }
+
+  function persistInheritedSkin(id) {
+    if (state.skinExplicit || !isValidSkinId(id)) return false;
+    state.skin = id;
+    state.skinExplicit = false;
+    state.skinSource = 'inherited';
     persist();
     notify();
     return true;
@@ -436,6 +500,7 @@ export function createPreferenceStore({
     getSnapshot,
     getSkin: () => state.skin,
     setSkin,
+    persistInheritedSkin,
     resetSkinToDefault,
     getViewMode: () => state.viewMode,
     setViewMode,

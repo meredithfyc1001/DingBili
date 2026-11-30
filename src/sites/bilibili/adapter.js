@@ -2,11 +2,15 @@ import { createActionResult, normalizeSiteCapabilities } from '../../core/contra
 import { CARD, CHANNELS, PINNED } from './config.js';
 import { getBilibiliHostCss } from './host-styles.js';
 import {
+  buildSearchUrl,
   channelFromPath,
   extractTweet,
+  parseSeasonTarget,
+  parseVideoTarget,
+  resolveChannelUrl,
+  resolveSafeBilibiliUrl,
   routeKind as legacyRouteKind,
   safeImage,
-  seasonId,
   text,
   videoId,
 } from './parsers.js';
@@ -98,6 +102,9 @@ export function createBilibiliSiteAdapter({
     let contentId = '';
     let channelId = '';
     let query = '';
+    let part = '';
+    let startTime = '';
+    let hash = '';
 
     if (legacyKind === 'explore') {
       kind = 'home';
@@ -106,10 +113,14 @@ export function createBilibiliSiteAdapter({
       channelId = channelFromPath(u.pathname)?.id || '';
     } else if (legacyKind === 'search') {
       kind = 'search';
-      query = u.searchParams.get('keyword') || '';
+      query = u.searchParams.get('keyword') || u.searchParams.get('q') || '';
     } else if (legacyKind === 'note') {
       kind = 'video';
-      contentId = videoId(u.href);
+      const vt = parseVideoTarget(u.href);
+      contentId = vt?.contentId || videoId(u.href);
+      part = vt?.part || '';
+      startTime = vt?.startTime || '';
+      hash = vt?.hash || '';
     }
 
     return {
@@ -121,6 +132,9 @@ export function createBilibiliSiteAdapter({
       contentId,
       channelId,
       query,
+      part,
+      startTime,
+      hash,
       supported: kind !== 'unsupported',
     };
   }
@@ -131,18 +145,9 @@ export function createBilibiliSiteAdapter({
     if (target === 'search') return 'https://search.bilibili.com/';
     if (String(target).startsWith('channel:')) {
       const found = CHANNELS.find((c) => c.id === target);
-      return found ? found.path : '';
+      return found ? resolveChannelUrl(found) : '';
     }
-    try {
-      const base = win?.location?.href || 'https://www.bilibili.com/';
-      const u = new URL(String(target), base);
-      if (u.protocol === 'https:' && /(^|\.)bilibili\.com$/.test(u.hostname)) {
-        return u.href;
-      }
-    } catch {
-      // ignore invalid URL
-    }
-    return '';
+    return resolveSafeBilibiliUrl(target, win?.location?.href || 'https://www.bilibili.com/');
   }
 
   function getCapabilities(route = resolveRoute(win?.location || 'https://www.bilibili.com/')) {
@@ -194,15 +199,15 @@ export function createBilibiliSiteAdapter({
   }
 
   function readSeasonCardData(a) {
-    const id = seasonId(a?.href);
-    if (!id) return null;
+    const target = parseSeasonTarget(a?.href);
+    if (!target) return null;
     const container = a.closest?.('.hot-item,.horizontal-ratio-item-inner,.vertical-ratio-item-inner') || a;
     const titleEl = container.querySelector?.('.season-cover-title,.home-cell-desc-title,.title,.hover-title');
     const title = titleEl?.getAttribute?.('title')?.trim() || titleEl?.textContent?.trim() || a.getAttribute?.('title')?.trim();
     if (!title) return null;
     return {
-      id,
-      href: a.href,
+      id: target.contentId,
+      href: target.targetUrl,
       text: title,
       name: `${channelFromPath(win?.location?.pathname)?.label || '剧集'}推荐`,
       handle: '',
@@ -372,9 +377,9 @@ export function createBilibiliSiteAdapter({
       return navigateTo(target === 'explore' ? 'home' : target);
     }
     if (intent.type === 'search') {
-      const q = String(intent.keyword || '').trim();
-      if (!q) return createActionResult('unavailable', { reason: 'empty-keyword' });
-      return navigateTo(`https://search.bilibili.com/all?keyword=${encodeURIComponent(q)}`);
+      const searchUrl = buildSearchUrl(intent.keyword || '');
+      if (!searchUrl) return createActionResult('unavailable', { reason: 'empty-keyword' });
+      return navigateTo(searchUrl);
     }
     if (intent.type === 'searchPage') {
       const sel = intent.direction === 'prev' ? '.vui_pagenation--btn-side:first-child' : '.vui_pagenation--btn-side:last-child, [data-page="next"]';
