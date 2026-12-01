@@ -538,6 +538,17 @@ async function main() {
     const testPage = await context.newPage();
     testPage.on('pageerror', (e) => syntheticPageErrors.push(String(e)));
 
+    // 0. Clear stale viewMode preferences (e.g. left by live native-restore tests) in the isolated profile
+    for (const resetUrl of ['https://www.bilibili.com/unsupported', 'https://search.bilibili.com/unsupported']) {
+      await testPage.goto(resetUrl, { waitUntil: 'domcontentloaded' });
+      await testPage.evaluate(() => {
+        try {
+          localStorage.removeItem('dingbili-prefs-v1');
+          localStorage.removeItem('bilishu-im-view');
+        } catch {}
+      });
+    }
+
     // 1. Main site match (www.bilibili.com)
     useIframeFixtureOnHome = false;
     await testPage.goto('https://www.bilibili.com/', { waitUntil: 'domcontentloaded' });
