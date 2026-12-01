@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DingBili · B站钉钉皮肤
 // @namespace    https://github.com/meredithfyc1001/DingBili
-// @version      0.1.0-p1.6
+// @version      0.1.0-p1.7
 // @author       DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)
 // @description  基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。
 // @match        https://www.bilibili.com/*
@@ -981,6 +981,49 @@ html.im-theme .im-colleague-view{position:absolute;inset:0;z-index:90;display:fl
 .im-colleague-compose textarea{display:block;box-sizing:border-box;width:100%;min-height:72px;max-height:180px;resize:vertical;border:0;outline:0;background:#fff;color:#1f2329;font:14px/1.65 "Microsoft YaHei",sans-serif}
 .im-colleague-compose>div{display:flex;align-items:center;justify-content:space-between}.im-colleague-compose small{font-size:12px;color:#a2a7af}
 .im-colleague-compose button{border:0;border-radius:6px;background:#4e6ef2;color:#fff;padding:7px 19px;cursor:pointer}
+.im-colleague-close{min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+.im-colleague-close:hover{background:var(--im-hover,#f2f3f5)}
+.im-narrow-back-btn{display:none;flex-shrink:0}
+.im-chat-head-main{flex:1;min-width:0}
+.im-chat-titles{flex:1;min-width:0}
+.im-chat-title-row{min-width:0;overflow:hidden}
+.im-titlebar-left{display:flex;align-items:center;gap:8px;min-width:0}
+.im-titlebar-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.im-titlebar-btn{height:26px;padding:0 8px;border:1px solid var(--im-border,#e6e8eb);border-radius:6px;background:transparent;color:var(--im-text-2,#4a4f5c);font-size:12px;cursor:pointer}
+html.im-theme.im-dark .im-colleague-view{background:var(--im-bg,#14161b);color:var(--im-text,#e8eaed);color-scheme:dark}
+html.im-theme.im-dark .im-colleague-view>header{background:var(--im-bg,#14161b);border-bottom-color:var(--im-border,#2a2e36)}
+html.im-theme.im-dark .im-colleague-close{color:var(--im-text-2,#b0b4be)}
+html.im-theme.im-dark .im-colleague-close:hover{background:var(--im-hover,#22262e);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-history{background:var(--im-chat-bg,#0f1115)}
+html.im-theme.im-dark .im-colleague-author{color:var(--im-text-3,#8a8f99)}
+html.im-theme.im-dark .im-colleague-bubble{background:var(--im-bubble-other,#1e222a);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-message.me .im-colleague-bubble{background:var(--im-bubble-me,#1a3358);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-compose{border-color:var(--im-border,#2a2e36);background:var(--im-bg,#14161b)}
+html.im-theme.im-dark .im-colleague-compose textarea{background:transparent;color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-compose small{color:var(--im-text-3,#8a8f99)}
+html.im-theme.im-dark .im-colleague-storage-banner{background:#2b2310;border-bottom-color:#614700;color:#ffd666}
+html.im-theme.im-dark .im-local-badge{color:#8ab4ff;background:#1b2a4a;border-color:#2f4b82}
+html.im-theme .im-conv:focus-visible,
+html.im-theme .im-rail-item:focus-visible,
+html.im-theme .im-icon-btn:focus-visible,
+html.im-theme .im-titlebar .t-btn:focus-visible,
+html.im-theme .im-titlebar-btn:focus-visible,
+html.im-theme .im-chip:focus-visible,
+html.im-theme .im-colleague-close:focus-visible,
+html.im-theme .im-narrow-back-btn:focus-visible,
+html.im-theme .im-detail-back:focus-visible,
+html.im-theme .xim-skin-item:focus-visible,
+html.im-theme .im-comment-thread-close:focus-visible,
+html.im-theme .im-msg-bubble a:focus-visible,
+html.im-theme .im-item-open:focus-visible{outline:2px solid var(--im-accent,#1a87ff);outline-offset:-2px}
+@media(max-width:1000px){
+  html.im-theme.im-skin-lock.im-topic-open .im-narrow-back-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px}
+  html.im-theme.im-skin-lock .im-chat-panel{left:var(--im-nav)!important;right:0!important;width:calc(100% - var(--im-nav))!important}
+  html.im-theme.im-skin-lock .im-chat-header,
+  html.im-theme.im-skin-lock .im-chat-head{padding:0 12px;gap:8px}
+  html.im-theme.im-skin-lock .im-colleague-view>header{padding:12px 14px;min-height:56px}
+  html.im-theme.im-skin-lock .im-list-resizer{display:none!important}
+}
 `;
   var CSS_SEARCH = `
 html.im-theme .im-rail-head {position:relative;}
@@ -7019,6 +7062,9 @@ ${currentModel.hostCss}` : "");
           ownership.addRootClass("im-skin-lock");
           ownership.toggleRootClass("im-dark", dark);
           ownership.toggleRootClass("im-hide-media", Boolean(m?.preferences?.hideMedia));
+          if (m && "viewportTopicOpen" in m) {
+            ownership.toggleRootClass("im-topic-open", Boolean(m.viewportTopicOpen));
+          }
           ownership.setRootAttr("data-xim-skin", definition.id);
           ownership.setRootAttr("data-xim-dark", dark ? "1" : "0");
           ownership.setRootAttr("data-xim-mask", m?.preferences?.maskAvatar ? "1" : "0");
@@ -7082,9 +7128,11 @@ ${currentModel.hostCss}` : "");
         const realNav = (definition.nav?.real || []).map(
           (it) => `<button type="button" class="im-rail-item${it.key === "explore" ? " active" : ""}" data-key="${escapeHtml(it.key)}" data-route-target="${escapeHtml(it.routeTarget || "")}">${renderIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`
         ).join("");
-        const decoNav = (definition.nav?.deco || []).map(
-          (it) => `<button type="button" class="im-rail-item" data-key="${escapeHtml(it.key)}" data-route-target="${escapeHtml(it.routeTarget || "")}">${renderIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`
-        ).join("");
+        const decoNav = (definition.nav?.deco || []).map((it) => {
+          const isDeco = !it.routeTarget;
+          const attrs = isDeco ? ' data-decorative="1" title="仅外观装饰，未接入真实企业 IM 服务"' : "";
+          return `<button type="button" class="im-rail-item" data-key="${escapeHtml(it.key)}" data-route-target="${escapeHtml(it.routeTarget || "")}"${attrs}>${renderIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`;
+        }).join("");
         const bottomActionsHtml = layout.actions === "rail-bottom" ? `<div class="im-rail-bottom">
               <button type="button" class="im-rail-item im-dark-toggle" data-action="toggle-color">${renderIcon(dark ? "sun" : "moon")}<span>${dark ? "浅色" : "深色"}</span></button>
               <button type="button" class="im-rail-item xim-skin-btn" data-action="toggle-skin-menu">${renderIcon("swap")}<span>切换外观</span></button>
@@ -7105,7 +7153,7 @@ ${currentModel.hostCss}` : "");
         </header>
         <div class="im-list-body">
           ${convs.map(
-          (c) => `<button type="button" class="im-conv${c.id === activeId ? " active" : ""}" data-id="${escapeHtml(c.id)}" data-route-target="${escapeHtml(c.routeTarget || c.path || "")}">
+          (c) => `<button type="button" class="im-conv${c.id === activeId ? " active" : ""}"${c.id === activeId ? ' aria-current="true"' : ""} data-id="${escapeHtml(c.id)}" data-route-target="${escapeHtml(c.routeTarget || c.path || "")}">
                 <span class="im-conv-title">${escapeHtml(c.name || c.id)}</span>
                 <span class="im-conv-preview">${escapeHtml(c.preview || "")}</span>
                 <span class="im-conv-time">${escapeHtml(c.time || "")}</span>
@@ -7194,7 +7242,10 @@ ${currentModel.hostCss}` : "");
         }
         const mainHtml = `<main class="im-chat-panel" data-site="${escapeHtml(currentModel.siteId || "")}" data-theme="${escapeHtml(definition.id)}">
         <header class="im-chat-head">
-          <div class="im-chat-title">${escapeHtml(activeConv?.name || definition.orgName)}</div>
+          <div class="im-chat-head-main">
+            <button type="button" class="im-icon-btn im-narrow-back-btn" data-action="narrow-back" aria-label="返回会话列表" title="返回会话列表">${renderIcon("back")}</button>
+            <div class="im-chat-title">${escapeHtml(activeConv?.name || definition.orgName)}</div>
+          </div>
           <div class="im-chat-actions">
             ${caps.feed ? '<button type="button" class="im-refresh-btn" data-action="refresh">刷新</button>' : ""}
             ${caps.search ? '<button type="button" class="im-search-btn" data-open-search="1">搜索</button>' : ""}
@@ -7258,6 +7309,12 @@ ${currentModel.hostCss}` : "");
           onIntent({ type: "closeLocalConversation" });
           return;
         }
+        const narrowBack = target.closest('[data-action="narrow-back"]');
+        if (narrowBack) {
+          e.preventDefault();
+          onIntent({ type: "narrowBack" });
+          return;
+        }
         const convBtn = target.closest(".im-conv");
         if (convBtn) {
           e.preventDefault();
@@ -7269,14 +7326,25 @@ ${currentModel.hostCss}` : "");
           return;
         }
         const navBtn = target.closest(".im-rail-item[data-key]");
-        if (navBtn && navBtn.dataset.routeTarget) {
-          e.preventDefault();
-          onIntent({
-            type: "selectConversation",
-            id: navBtn.dataset.key,
-            routeTarget: navBtn.dataset.routeTarget
-          });
-          return;
+        if (navBtn) {
+          if (navBtn.dataset.routeTarget) {
+            e.preventDefault();
+            onIntent({
+              type: "selectConversation",
+              id: navBtn.dataset.key,
+              routeTarget: navBtn.dataset.routeTarget
+            });
+            return;
+          }
+          if (navBtn.dataset.decorative === "1") {
+            e.preventDefault();
+            onIntent({
+              type: "decorativeControl",
+              key: navBtn.dataset.key,
+              label: navBtn.textContent?.trim() || navBtn.dataset.key
+            });
+            return;
+          }
         }
         const openItemLink = target.closest(".im-item-open");
         if (openItemLink) {
@@ -12309,7 +12377,7 @@ ${currentModel.hostCss}` : "");
   var USERSCRIPT_METADATA = Object.freeze({
     name: "DingBili · B站钉钉皮肤",
     namespace: "https://github.com/meredithfyc1001/DingBili",
-    version: "0.1.0-p1.6",
+    version: "0.1.0-p1.7",
     author: "DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)",
     description: "基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。",
     match: APPROVED_MATCHES,
@@ -13266,6 +13334,225 @@ SOFTWARE.
       hasTheme,
       listThemes,
       getDefaultThemeId: () => defaultThemeId
+    };
+  }
+
+  // src/core/viewport-layout.js
+  var NARROW_BREAKPOINT_PX = 1e3;
+  function isNarrowViewportWidth(width) {
+    const w = Number(width);
+    return Number.isFinite(w) && w > 0 && w <= NARROW_BREAKPOINT_PX;
+  }
+  function resolveDecorativeAction({ key = "", label = "", category = "nav" } = {}) {
+    const safeKey = String(key || "").trim() || "decorative";
+    const safeLabel = String(label || "").trim() || safeKey;
+    const safeCategory = String(category || "nav").trim() || "nav";
+    return Object.freeze({
+      isDecorative: true,
+      key: safeKey,
+      label: safeLabel,
+      category: safeCategory,
+      status: "decorative-noop",
+      notice: `「${safeLabel}」仅为桌面外观装饰，未接入真实企业 IM 服务`
+    });
+  }
+  var AUTO_OPEN_ROUTE_KINDS = /* @__PURE__ */ new Set([
+    "status",
+    "note",
+    "search",
+    "channel",
+    "dm",
+    "profile",
+    "bookmark",
+    "notify",
+    "msg"
+  ]);
+  function isAutoOpenRouteKind(kind) {
+    return AUTO_OPEN_ROUTE_KINDS.has(String(kind || ""));
+  }
+  function createViewportLayoutController({
+    win = typeof window !== "undefined" ? window : globalThis,
+    doc = typeof document !== "undefined" ? document : null,
+    ownership = null,
+    getActiveConversationKey = () => "",
+    getRouteKind = () => "explore",
+    getRouteKey = () => "",
+    onStateChange = null
+  } = {}) {
+    let viewportWidth = 0;
+    let isNarrow = false;
+    let userOpenedConversation = false;
+    let topicOpen = false;
+    let activeConversationKey = "";
+    let lastListTriggerId = "";
+    let lastSyncedRouteKey = "";
+    let resizeCount = 0;
+    let lastTransition = "init";
+    let attached = false;
+    let removeResizeListener = null;
+    function readViewportWidth() {
+      const winW = Number(win?.innerWidth);
+      if (Number.isFinite(winW) && winW > 0) return Math.round(winW);
+      const docW = Number(doc?.documentElement?.clientWidth);
+      if (Number.isFinite(docW) && docW > 0) return Math.round(docW);
+      return 0;
+    }
+    function syncDomTopicOpen(nextOpen) {
+      const flag = Boolean(nextOpen);
+      if (ownership && typeof ownership.toggleRootClass === "function") {
+        ownership.toggleRootClass("im-topic-open", flag);
+      } else if (doc?.documentElement?.classList) {
+        doc.documentElement.classList.toggle("im-topic-open", flag);
+      }
+    }
+    function getState() {
+      return {
+        breakpointPx: NARROW_BREAKPOINT_PX,
+        viewportWidth,
+        isNarrow,
+        topicOpen,
+        userOpenedConversation,
+        activeConversationKey,
+        lastListTriggerId,
+        resizeCount,
+        lastTransition
+      };
+    }
+    function emitChange(reason) {
+      lastTransition = reason;
+      if (typeof onStateChange === "function") {
+        onStateChange(getState());
+      }
+    }
+    function applyMetrics() {
+      viewportWidth = readViewportWidth();
+      isNarrow = isNarrowViewportWidth(viewportWidth);
+    }
+    function handleResize() {
+      const prevWidth = viewportWidth;
+      const prevNarrow = isNarrow;
+      applyMetrics();
+      resizeCount += 1;
+      topicOpen = Boolean(userOpenedConversation);
+      syncDomTopicOpen(topicOpen);
+      if (prevWidth !== viewportWidth || prevNarrow !== isNarrow) {
+        emitChange(isNarrow ? "resize-narrow" : "resize-wide");
+      } else {
+        emitChange("resize-noop");
+      }
+    }
+    function attach(sessionScope = null) {
+      applyMetrics();
+      const routeKind2 = String(getRouteKind?.() || "explore");
+      const routeKey = String(getRouteKey?.() || "");
+      const convKey = String(getActiveConversationKey?.() || "");
+      if (convKey) {
+        activeConversationKey = convKey;
+      }
+      lastSyncedRouteKey = routeKey;
+      const autoOpen = isAutoOpenRouteKind(routeKind2);
+      userOpenedConversation = autoOpen;
+      topicOpen = autoOpen;
+      syncDomTopicOpen(topicOpen);
+      if (!attached) {
+        attached = true;
+        if (sessionScope && typeof sessionScope.addListener === "function") {
+          removeResizeListener = sessionScope.addListener(win, "resize", handleResize);
+        } else if (win && typeof win.addEventListener === "function") {
+          win.addEventListener("resize", handleResize);
+          removeResizeListener = () => win.removeEventListener("resize", handleResize);
+        }
+      }
+      emitChange("attach");
+      return getState();
+    }
+    function detach() {
+      if (removeResizeListener) {
+        try {
+          removeResizeListener();
+        } catch {
+        }
+        removeResizeListener = null;
+      }
+      attached = false;
+      userOpenedConversation = false;
+      topicOpen = false;
+      activeConversationKey = "";
+      lastListTriggerId = "";
+      lastSyncedRouteKey = "";
+      emitChange("detach");
+    }
+    function openConversation(convKey, { triggerId = "", kind = "chat" } = {}) {
+      applyMetrics();
+      const normalized = String(convKey || "").trim() || activeConversationKey;
+      activeConversationKey = normalized;
+      if (triggerId || normalized) {
+        lastListTriggerId = String(triggerId || normalized);
+      }
+      userOpenedConversation = true;
+      topicOpen = true;
+      syncDomTopicOpen(true);
+      emitChange(`open-${String(kind || "chat")}`);
+      return getState();
+    }
+    function returnToList() {
+      applyMetrics();
+      userOpenedConversation = false;
+      topicOpen = false;
+      syncDomTopicOpen(false);
+      const focusTargetId = lastListTriggerId || activeConversationKey;
+      emitChange("return-to-list");
+      return {
+        focusTargetId,
+        state: getState()
+      };
+    }
+    function syncRoute(routeKind2, convKey = "", routeKey = "") {
+      applyMetrics();
+      const nextKind = String(routeKind2 || "");
+      const nextRouteKey = String(routeKey || "");
+      const nextConv = String(convKey || "").trim();
+      const routeChanged = Boolean(nextRouteKey && nextRouteKey !== lastSyncedRouteKey);
+      if (routeChanged) {
+        lastSyncedRouteKey = nextRouteKey;
+        if (nextConv) {
+          activeConversationKey = nextConv;
+          if (!lastListTriggerId || !nextConv.startsWith("video:")) {
+            lastListTriggerId = nextConv;
+          }
+        }
+        if (isAutoOpenRouteKind(nextKind)) {
+          userOpenedConversation = true;
+          topicOpen = true;
+          syncDomTopicOpen(true);
+          emitChange(`route-auto-open-${nextKind}`);
+          return getState();
+        }
+      } else if (!activeConversationKey && nextConv) {
+        activeConversationKey = nextConv;
+        if (!lastListTriggerId) {
+          lastListTriggerId = nextConv;
+        }
+      }
+      if (isAutoOpenRouteKind(nextKind) && !lastSyncedRouteKey && nextRouteKey) {
+        lastSyncedRouteKey = nextRouteKey;
+        userOpenedConversation = true;
+        topicOpen = true;
+        syncDomTopicOpen(true);
+        emitChange(`route-auto-open-${nextKind}`);
+        return getState();
+      }
+      syncDomTopicOpen(topicOpen);
+      return getState();
+    }
+    return {
+      attach,
+      detach,
+      openConversation,
+      returnToList,
+      syncRoute,
+      onResize: handleResize,
+      getState
     };
   }
 
@@ -15375,6 +15662,9 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
     let lastObservedPublishResult = null;
     let delegatingPublishFromManager = false;
     const ownership = createDocumentOwnership(document);
+    let decorativeClickCount = 0;
+    let lastDecorativeAction = null;
+    let viewportLayout = null;
     let lifecycle = null;
     let activeSessionScope = null;
     let activeImgModalClose = null;
@@ -16408,13 +16698,27 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
         el.inert = true;
       }
     }
-    function closeColleagueChat() {
+    function closeColleagueChat({ restoreFocus = false } = {}) {
       if (!active$1) return;
       const old = active$1;
       active$1 = null;
       old.pane.remove();
       for (const [el, inert] of old.inert) if (el.isConnected) el.inert = inert;
+      if (restoreFocus && viewportLayout?.getState?.().isNarrow) {
+        viewportLayout.returnToList();
+      }
       changed();
+      if (restoreFocus) {
+        const row = document.querySelector(`.im-list-body .im-conv[data-id="${CSS.escape(String(old.id))}"]`);
+        const target = row && row.offsetParent !== null && row || old.originFocus?.isConnected && old.originFocus.offsetParent !== null && old.originFocus || document.querySelector(".im-list-body .im-conv.active");
+        if (target && typeof target.focus === "function") {
+          try {
+            target.focus({ preventScroll: true });
+          } catch {
+            target.focus();
+          }
+        }
+      }
     }
     function formatStorageDegradeReason(reason) {
       if (reason === "quota-exceeded") return "存储配额已满";
@@ -16452,8 +16756,10 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       const data = COLLEAGUES.find((c) => c.id === id), panel = document.querySelector(".im-chat-panel");
       if (!data || !panel) return;
       if ((active$1 == null ? void 0 : active$1.id) === id) return;
-      closeColleagueChat();
+      const originFocus2 = document.activeElement;
+      closeColleagueChat({ restoreFocus: false });
       if (activeVideoModal) closeImVideoModal();
+      viewportLayout?.openConversation(id, { triggerId: id, kind: "colleague" });
       const pane = document.createElement("section");
       pane.className = "im-colleague-view";
       pane.dataset.id = id;
@@ -16492,12 +16798,12 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
         body.scrollTop = body.scrollHeight;
         renderColleagueStorageBanner(pane, storageStatus);
       }
-      active$1 = { id, pane, inert, render };
-      pane.querySelector(".im-colleague-close").onclick = closeColleagueChat;
+      active$1 = { id, pane, inert, render, originFocus: originFocus2 };
+      pane.querySelector(".im-colleague-close").onclick = () => closeColleagueChat({ restoreFocus: true });
       pane.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
-          closeColleagueChat();
+          closeColleagueChat({ restoreFocus: true });
         }
       });
       const textarea = pane.querySelector("textarea");
@@ -17470,7 +17776,11 @@ ${hostCss}`;
         }
         const act = e.target.closest("[data-act]");
         if (!act || !bar.contains(act)) return;
-        toast(act.dataset.act === "create" ? "装饰按钮 · 创建" : "装饰按钮 · 投屏");
+        const label = act.dataset.act === "create" ? "创建" : "投屏";
+        const info = resolveDecorativeAction({ key: act.dataset.act, label, category: "titlebar" });
+        decorativeClickCount += 1;
+        lastDecorativeAction = info;
+        toast(info.notice);
       });
     }
     function ensureTitlebar() {
@@ -17490,14 +17800,15 @@ ${hostCss}`;
       const src = acc.avatarSrc;
       const name = acc.displayName;
       const accountTitle = acc.signedIn ? `${name} · 点击进入个人空间` : `${name} · 点击打开 B 站登录`;
+      const darkOn = isDarkEffective();
       const html = `
     <button type="button" class="me-chip" data-act="account" title="${escapeHtml(accountTitle)}" aria-label="${escapeHtml(accountTitle)}">
       <div class="im-rail-avatar">${personAvatarHtml("im-rail-me-ava", name, src, "me", true)}</div>
     </button>
     <div class="title-actions">
-      <button type="button" class="t-btn im-dark-toggle" title="深色模式">${isDarkEffective() ? ICONS.sun : ICONS.moon}</button>
-      <button type="button" class="t-btn" data-act="cast" title="投屏"><span class="dot"></span>${ICONS.monitor}</button>
-      <button type="button" class="t-btn" data-act="create" title="创建">${ICONS.plus}</button>
+      <button type="button" class="t-btn im-dark-toggle${darkOn ? " is-on" : ""}" aria-pressed="${darkOn}" title="${darkOn ? "切换浅色模式" : "切换深色模式"}" aria-label="${darkOn ? "切换浅色模式" : "切换深色模式"}">${darkOn ? ICONS.sun : ICONS.moon}</button>
+      <button type="button" class="t-btn" data-act="cast" data-decorative="1" title="投屏（仅外观装饰，未接入真实企业 IM 服务）" aria-label="投屏（仅外观装饰，未接入真实企业 IM 服务）"><span class="dot"></span>${ICONS.monitor}</button>
+      <button type="button" class="t-btn" data-act="create" data-decorative="1" title="创建（仅外观装饰，未接入真实企业 IM 服务）" aria-label="创建（仅外观装饰，未接入真实企业 IM 服务）">${ICONS.plus}</button>
     </div>`;
       if (bar.dataset.sig === html) return bar;
       bar.dataset.sig = html;
@@ -17760,8 +18071,37 @@ ${hostCss}`;
     </div>
   </div>`;
     }
+    function focusListRow(targetId) {
+      let row = null;
+      if (targetId) {
+        row = [...document.querySelectorAll(".im-list-body .im-conv")].find(
+          (el) => el.dataset.id === String(targetId)
+        ) || null;
+      }
+      const target = row || document.querySelector(".im-list-body .im-conv.active") || document.querySelector(".im-list-body .im-conv");
+      if (target && typeof target.focus === "function") {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    }
+    function returnToListInNarrowView({ focusList = true } = {}) {
+      if (activeColleagueId()) {
+        closeColleagueChat({ restoreFocus: false });
+      }
+      if (detailView && detailView.classList.contains("is-open")) {
+        closeDetailTo({ returnToList: true });
+      }
+      const ret = viewportLayout ? viewportLayout.returnToList() : { focusTargetId: "" };
+      if (focusList) {
+        focusListRow(ret?.focusTargetId);
+      }
+      return ret;
+    }
     function ensureChatPanel() {
-      var _a, _b, _c;
+      var _a, _b, _c, _d;
       let panel = document.querySelector(".im-chat-panel");
       if (!panel) {
         panel = document.createElement("div");
@@ -17769,6 +18109,7 @@ ${hostCss}`;
         panel.innerHTML = `
       <div class="im-chat-header">
         <div class="im-chat-head-main">
+          <button type="button" class="im-icon-btn im-narrow-back-btn" data-act="narrow-back" aria-label="返回会话列表" title="返回会话列表">${ICONS.chevrons}</button>
           <span class="im-chat-avatar"></span>
           <div class="im-chat-titles">
             <div class="im-chat-title-row">
@@ -17781,7 +18122,7 @@ ${hostCss}`;
         <div class="im-chat-tools"></div>
         <div class="im-chat-actions">
           <button type="button" class="im-icon-btn" data-act="refresh" title="刷新">${ICONS.refresh}</button>
-          <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
+          <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" aria-pressed="${isHideMedia()}" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
         </div>
       </div>
       <div class="im-chat-body"><div class="im-feed-col"></div></div>
@@ -17793,16 +18134,35 @@ ${hostCss}`;
       </div>`;
         (document.body || document.documentElement).appendChild(panel);
         bindComposer(panel);
+        (_d = panel.querySelector('[data-act="narrow-back"]')) == null ? void 0 : _d.addEventListener("click", (e) => {
+          e.stopPropagation();
+          returnToListInNarrowView({ focusList: true });
+        });
+        panel.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          if (e.isComposing || e.keyCode === 229) return;
+          if (activeColleagueId() || detailView && detailView.classList.contains("is-open") || active || menu || document.querySelector(".im-search-view, .im-img-modal, .im-video-modal")) {
+            return;
+          }
+          const vp = viewportLayout?.getState?.();
+          if (vp && vp.isNarrow && vp.topicOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            returnToListInNarrowView({ focusList: true });
+          }
+        });
         (_a = panel.querySelector('[data-act="hide-media"]')) == null ? void 0 : _a.addEventListener("click", (e) => {
           e.stopPropagation();
           const on = !isHideMedia();
           setHideMedia(on);
-          document.documentElement.classList.toggle("im-hide-media", on);
+          ownership.toggleRootClass("im-hide-media", on);
           syncChatHeader(panel);
           const listBtn = document.querySelector(".im-list-panel .im-hide-media-toggle");
           if (listBtn) {
             listBtn.classList.toggle("is-on", on);
+            listBtn.setAttribute("aria-pressed", String(on));
             listBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
+            listBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
           }
           toast(on ? "已开启纯文本摸鱼模式（隐藏图片与视频）" : "已恢复显示图片与视频");
         });
@@ -17889,6 +18249,7 @@ ${hostCss}`;
       if (mediaBtn) {
         const on = isHideMedia();
         mediaBtn.classList.toggle("is-on", on);
+        mediaBtn.setAttribute("aria-pressed", String(on));
         mediaBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
         mediaBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
       }
@@ -19130,12 +19491,30 @@ ${hostCss}`;
       detailView == null ? void 0 : detailView.classList.toggle("is-open", open);
       syncComposerPlaceholder();
     }
-    function closeDetailTo() {
+    function closeDetailTo({ returnToList = false } = {}) {
+      const curTargetId = activeColleagueId() || chatIdFromRoute();
       closeDetailDrawer();
       if (statusInfo()) {
         const ret = readVideoReturnOrigin();
         const target = resolveSafeBilibiliUrl(ret == null ? void 0 : ret.returnUrl) || resolveChannelUrl(pinnedById(chatIdFromRoute()));
         if (target) navigateX(target);
+      }
+      if (returnToList) {
+        const retInfo = viewportLayout ? viewportLayout.returnToList() : { focusTargetId: curTargetId };
+        focusListRow(retInfo?.focusTargetId || curTargetId);
+      } else if (viewportLayout?.getState?.().isNarrow) {
+        const narrowBack = document.querySelector(".im-narrow-back-btn");
+        if (narrowBack && narrowBack.offsetParent !== null) {
+          try {
+            narrowBack.focus({ preventScroll: true });
+          } catch {
+            narrowBack.focus();
+          }
+        } else {
+          focusListRow(curTargetId);
+        }
+      } else {
+        focusListRow(curTargetId);
       }
     }
     function ensureDetailView() {
@@ -19147,7 +19526,7 @@ ${hostCss}`;
       el.className = "im-detail-view";
       el.innerHTML = `
     <div class="im-detail-head">
-      <button type="button" class="im-icon-btn im-detail-back" title="返回">${ICONS.chevrons}</button>
+      <button type="button" class="im-icon-btn im-detail-back" aria-label="返回" title="返回">${ICONS.chevrons}</button>
       <div class="im-detail-titles">
         <span class="im-detail-title"></span>
         <span class="im-detail-sub"></span>
@@ -19180,7 +19559,17 @@ ${hostCss}`;
       gutter.addEventListener("pointerup", () => {
         dragging = 0;
       });
-      (_a = el.querySelector(".im-detail-back")) == null ? void 0 : _a.addEventListener("click", closeDetailTo);
+      (_a = el.querySelector(".im-detail-back")) == null ? void 0 : _a.addEventListener("click", () => closeDetailTo());
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        if (active) return;
+        if (e.isComposing || e.keyCode === 229) return;
+        const t = e.target;
+        if (t && t.closest?.("bili-comments, input, textarea, [contenteditable]")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeDetailTo();
+      });
       (_b = el.querySelector(".im-detail-expand")) == null ? void 0 : _b.addEventListener("click", async (e) => {
         e.stopPropagation();
         const btn = e.currentTarget;
@@ -19262,6 +19651,7 @@ ${hostCss}`;
       const el = ensureDetailView();
       if (!el) return true;
       setDetailOpen(true);
+      viewportLayout?.openConversation("video:" + status.id, { kind: "detail" });
       const dbody = el.querySelector(".im-detail-body");
       const art = findTweetArticle(status.id);
       let pt = art && extractTweet2(art);
@@ -19351,7 +19741,9 @@ ${hostCss}`;
     }
     function itemHtml(it, active2) {
       const icon2 = railIcon(it.icon);
-      return `<div class="im-rail-item${active2 ? " active" : ""}" data-key="${it.key}" data-path="${it.path || ""}" role="button" tabindex="0">
+      const isDeco = !it.path;
+      const decoAttrs = isDeco ? ` data-decorative="1" title="${escapeHtml(it.label)}（仅外观装饰，未接入真实企业 IM 服务）" aria-label="${escapeHtml(it.label)}（仅外观装饰，未接入真实企业 IM 服务）"` : "";
+      return `<div class="im-rail-item${active2 ? " active" : ""}" data-key="${it.key}" data-path="${it.path || ""}" role="button" tabindex="0"${decoAttrs}>
     ${icon2}<span>${it.label}</span>
     ${it.dot ? '<i class="im-rail-dot"></i>' : ""}
     <span class="im-rail-badge" hidden></span>
@@ -19396,13 +19788,14 @@ ${hostCss}`;
       const search = skin.compact ? "" : `<button class="im-search-launcher" type="button" aria-label="搜索 (Ctrl + K)">${ICONS.search}<span>搜索 (Ctrl + K)</span></button>`;
       const groups = skin.groups ? `<div class="im-rail-groups"><div class="im-rail-group-title"><span>分组</span></div>
         ${[["unread", "未读", "mail"], ["at", "@我", "at"], ["single", "单聊", "user"], ["group", "群聊", "msg"], ["marked", "标记", "bookmark"]].map(
-        ([k, l, i]) => `<div class="im-rail-item" data-group="${k}" role="button">${ICONS[i] || ICONS.msg}<span>${l}</span></div>`
+        ([k, l, i]) => `<div class="im-rail-item" data-group="${k}" data-decorative="1" role="button" tabindex="0" title="${l}（仅外观装饰，未接入真实企业 IM 服务）" aria-label="${l}（仅外观装饰，未接入真实企业 IM 服务）">${ICONS[i] || ICONS.msg}<span>${l}</span></div>`
       ).join("")}
       </div>` : "";
-      const bottomActions = skin.actions === "rail-bottom" ? `<div class="im-rail-item im-dark-toggle" role="button">${isDarkEffective() ? ICONS.sun : ICONS.moon}<span>${isDarkEffective() ? "浅色" : "深色"}</span></div>
-       <div class="im-rail-item xim-skin-btn" role="button">${ICONS.swap}<span>切换外观</span></div>` : "";
+      const darkOn = isDarkEffective();
+      const bottomActions = skin.actions === "rail-bottom" ? `<div class="im-rail-item im-dark-toggle${darkOn ? " is-on" : ""}" role="button" tabindex="0" aria-pressed="${darkOn}" title="${darkOn ? "切换浅色模式" : "切换深色模式"}">${darkOn ? ICONS.sun : ICONS.moon}<span>${darkOn ? "浅色" : "深色"}</span></div>
+       <div class="im-rail-item xim-skin-btn" role="button" tabindex="0">${ICONS.swap}<span>切换外观</span></div>` : "";
       rail.innerHTML = `${head}${search}<div class="im-rail-items">${real}${deco}${groups}</div>
-    <div class="im-rail-bottom">${bottomActions}<div class="im-rail-item" data-key="more" role="button">${ICONS.more}<span>更多</span></div></div>`;
+    <div class="im-rail-bottom">${bottomActions}<div class="im-rail-item" data-key="more" data-decorative="1" role="button" tabindex="0" title="更多（仅外观装饰，未接入真实企业 IM 服务）" aria-label="更多（仅外观装饰，未接入真实企业 IM 服务）">${ICONS.more}<span>更多</span></div></div>`;
       (_a = rail.querySelector(".im-rail-org-chip")) == null ? void 0 : _a.addEventListener("click", () => {
         const v = window.prompt("团队名称", getOrgName());
         if (v == null) return;
@@ -19446,14 +19839,22 @@ ${hostCss}`;
         rail.dataset.bound = "1";
         rail.addEventListener("keydown", (e) => {
           const input = e.target.closest(".im-rail-search-input");
-          if (!input || e.key !== "Enter") return;
-          const v = input.value.trim();
-          if (!v) return;
-          e.preventDefault();
-          input.blur();
-          setChatId("search");
-          navigateSearch(v);
-          resetChatMessages();
+          if (input && e.key === "Enter") {
+            const v = input.value.trim();
+            if (!v) return;
+            e.preventDefault();
+            input.blur();
+            setChatId("search");
+            navigateSearch(v);
+            resetChatMessages();
+            return;
+          }
+          if (e.key === "Enter" || e.key === " ") {
+            const item = e.target.closest(".im-rail-item");
+            if (!item || !rail.contains(item)) return;
+            e.preventDefault();
+            item.click();
+          }
         });
         rail.addEventListener("click", (e) => {
           const btn = e.target.closest(".im-rail-item");
@@ -19464,7 +19865,15 @@ ${hostCss}`;
             navigateX(path);
             return;
           }
-          toast("装饰按钮");
+          const label = btn.querySelector("span")?.textContent?.trim() || btn.dataset.key || btn.dataset.group || "功能";
+          const info = resolveDecorativeAction({
+            key: btn.dataset.key || btn.dataset.group || "deco",
+            label,
+            category: "rail"
+          });
+          decorativeClickCount += 1;
+          lastDecorativeAction = info;
+          toast(info.notice);
         });
       }
       refreshMe(rail);
@@ -19566,7 +19975,7 @@ ${hostCss}`;
       <button type="button" class="im-icon-btn im-mask-anon-toggle${isMaskAvatar() && isMaskTitle() ? " is-on" : ""}" data-act="mask-anon" title="匿名模式：一键开关头像与标题伪装">${ICONS.disguise}</button>
       <button type="button" class="im-icon-btn im-mask-avatar-toggle${isMaskAvatar() ? " is-on" : ""}" data-act="mask-ava" title="伪装头像">${ICONS.eyes}</button>
       <button type="button" class="im-icon-btn im-mask-title-toggle${isMaskTitle() ? " is-on" : ""}" data-act="mask-title" title="伪装标题">${ICONS.win}</button>
-      <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
+      <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" aria-pressed="${isHideMedia()}" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
       <button type="button" class="im-icon-btn xim-skin-btn" title="切换外观">${ICONS.swap}</button>
     </div>`;
       if (head.dataset.sig === html) return;
@@ -19650,7 +20059,7 @@ ${hostCss}`;
       body.innerHTML = html;
     }
     function convRow(it) {
-      return `<a class="im-conv${it.active ? " active" : ""}" href="${escapeHtml(it.href || "#")}" data-id="${escapeHtml(it.id)}">
+      return `<a class="im-conv${it.active ? " active" : ""}"${it.active ? ' aria-current="true"' : ""} href="${escapeHtml(it.href || "#")}" data-id="${escapeHtml(it.id)}">
     ${convAvatarHtml(it.id, it.name, it.avatar, true)}
     <span class="im-conv-info">
       <span class="im-conv-top">
@@ -19665,6 +20074,24 @@ ${hostCss}`;
   </a>`;
     }
     function onListKeydown(e) {
+      const conv = e.target.closest(".im-conv");
+      if (conv) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const rows = [...document.querySelectorAll(".im-list-body .im-conv")];
+          const idx = rows.indexOf(conv);
+          if (idx !== -1 && rows.length > 0) {
+            const nextIdx = (idx + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+            rows[nextIdx]?.focus();
+          }
+          return;
+        }
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          conv.click();
+          return;
+        }
+      }
       const input = e.target.closest(".im-list-search-input");
       if (!input || e.key !== "Enter") return;
       if (e.isComposing || e.keyCode === 229 || listImeComposing || Date.now() - listImeEndedAt < 40) {
@@ -19703,11 +20130,12 @@ ${hostCss}`;
         } else if (a === "hide-media") {
           const on = !isHideMedia();
           setHideMedia(on);
-          document.documentElement.classList.toggle("im-hide-media", on);
+          ownership.toggleRootClass("im-hide-media", on);
           ensureListPanel();
           const chatBtn = document.querySelector(".im-chat-panel .im-hide-media-toggle");
           if (chatBtn) {
             chatBtn.classList.toggle("is-on", on);
+            chatBtn.setAttribute("aria-pressed", String(on));
             chatBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
             chatBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
           }
@@ -19729,11 +20157,45 @@ ${hostCss}`;
         ensureListPanel();
         return;
       }
-      closeColleagueChat();
+      closeColleagueChat({ restoreFocus: false });
       setChatId(id);
+      viewportLayout?.openConversation(id, {
+        triggerId: id,
+        kind: id.startsWith("dm:") ? "dm" : "channel"
+      });
+      const focusAfterNarrowSwitch = () => {
+        if (viewportLayout?.getState?.().isNarrow) {
+          const backBtn = document.querySelector(".im-narrow-back-btn");
+          if (backBtn && backBtn.offsetParent !== null) {
+            try {
+              backBtn.focus({ preventScroll: true });
+            } catch {
+              backBtn.focus();
+            }
+          }
+        }
+      };
+      const markPendingNarrowNav = (targetHref = "") => {
+        try {
+          window.sessionStorage.setItem(
+            "dingbili-narrow-nav",
+            JSON.stringify({
+              id,
+              targetHref: String(targetHref || ""),
+              fromHref: location.href,
+              narrow: Boolean(viewportLayout?.getState?.().isNarrow),
+              ts: Date.now()
+            })
+          );
+        } catch {
+        }
+      };
       if (id.startsWith("dm:")) {
-        navigateX(conv.getAttribute("href") || `/messages/${id.slice(3)}`);
+        const dmHref = conv.getAttribute("href") || `/messages/${id.slice(3)}`;
+        markPendingNarrowNav(resolveSafeBilibiliUrl(dmHref, location.href) || dmHref);
+        navigateX(dmHref);
         resetChatMessages();
+        focusAfterNarrowSwitch();
         return;
       }
       const pin = PINNED.find((p) => p.id === id);
@@ -19741,12 +20203,16 @@ ${hostCss}`;
         const targetHref = resolveChannelUrl(pin) || pin.path;
         if (pin.id === "profile") {
           const p = nativeProfilePath();
-          navigateX(p || targetHref);
+          const dest = p || targetHref;
+          markPendingNarrowNav(resolveSafeBilibiliUrl(dest, location.href) || dest);
+          navigateX(dest);
         } else if (pin.id === chatIdFromRoute() && (routeKind() === "explore" || routeKind() === "channel")) {
           refreshHomeFeed({ allowReloadFallback: true });
         } else {
+          markPendingNarrowNav(resolveSafeBilibiliUrl(targetHref, location.href) || targetHref);
           navigateX(targetHref);
         }
+        focusAfterNarrowSwitch();
         return;
       }
     }
@@ -19792,26 +20258,59 @@ ${hostCss}`;
       return strip;
     }
     let menu = null;
+    let skinMenuAnchor = null;
+    let menuDocKeyHandler = null;
     let bound = false;
-    function close() {
+    function close({ restoreFocus = false } = {}) {
+      if (menuDocKeyHandler) {
+        document.removeEventListener("keydown", menuDocKeyHandler, true);
+        menuDocKeyHandler = null;
+      }
+      const anchor = skinMenuAnchor;
+      skinMenuAnchor = null;
       menu == null ? void 0 : menu.remove();
       menu = null;
+      if (restoreFocus && anchor && anchor.isConnected && anchor.offsetParent !== null) {
+        try {
+          anchor.focus({ preventScroll: true });
+        } catch {
+          anchor.focus();
+        }
+      }
     }
     function toggleSkinMenu(anchor) {
       if (menu) {
-        close();
+        close({ restoreFocus: true });
         return;
       }
       const el = document.createElement("div");
       el.className = "xim-skin-menu";
-      el.innerHTML = `<button type="button" class="xim-skin-item${currentSkinId() === DEFAULT_SKIN_ID2 ? " active" : ""}" data-mode="default">
+      el.setAttribute("role", "menu");
+      el.setAttribute("aria-label", "切换外观");
+      el.innerHTML = `<button type="button" role="menuitemradio" aria-checked="${currentSkinId() === DEFAULT_SKIN_ID2}" class="xim-skin-item${currentSkinId() === DEFAULT_SKIN_ID2 ? " active" : ""}" data-mode="default">
       <span>切回默认 · ${SKINS[DEFAULT_SKIN_ID2].label}</span>${currentSkinId() === DEFAULT_SKIN_ID2 ? `<span class="ok">${ICONS.check}</span>` : ""}
     </button>
     <div class="xim-skin-sep"></div>` + SKIN_ORDER.map(
-        (id) => `<button type="button" class="xim-skin-item${id === currentSkinId() ? " active" : ""}" data-skin="${id}">
+        (id) => `<button type="button" role="menuitemradio" aria-checked="${id === currentSkinId()}" class="xim-skin-item${id === currentSkinId() ? " active" : ""}" data-skin="${id}">
         <span>${SKINS[id].label}</span>${id === currentSkinId() ? `<span class="ok">${ICONS.check}</span>` : ""}
       </button>`
-      ).join("") + `<div class="xim-skin-sep"></div><button type="button" class="xim-skin-item" data-mode="native"><span>原版 B 站</span></button>`;
+      ).join("") + `<div class="xim-skin-sep"></div><button type="button" role="menuitemradio" aria-checked="false" class="xim-skin-item" data-mode="native"><span>原版 B 站</span></button>`;
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          close({ restoreFocus: true });
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          const items = [...el.querySelectorAll(".xim-skin-item")];
+          if (!items.length) return;
+          e.preventDefault();
+          const cur = items.indexOf(document.activeElement);
+          const next = cur === -1 ? 0 : (cur + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+          items[next]?.focus();
+        }
+      });
       el.addEventListener("click", (e) => {
         const def = e.target.closest("[data-mode='default']");
         if (def) {
@@ -19845,6 +20344,17 @@ ${hostCss}`;
       el.style.left = `${left}px`;
       el.style.top = `${top}px`;
       menu = el;
+      skinMenuAnchor = anchor;
+      menuDocKeyHandler = (e) => {
+        if (e.key === "Escape" && menu) {
+          e.preventDefault();
+          e.stopPropagation();
+          close({ restoreFocus: true });
+        }
+      };
+      document.addEventListener("keydown", menuDocKeyHandler, true);
+      const focusTarget = el.querySelector(`.xim-skin-item[data-skin="${currentSkinId()}"]`) || el.querySelector(".xim-skin-item");
+      focusTarget == null ? void 0 : focusTarget.focus({ preventScroll: true });
     }
     function onDocClick(e) {
       const btn = e.target.closest(".xim-skin-btn");
@@ -19923,7 +20433,8 @@ ${hostCss}`;
       var _a, _b, _c, _d, _e, _f, _g, _h;
       const removedContainers = [".im-titlebar", ".im-rail", ".im-strip", ".im-list-panel", ".im-chat-panel", ".im-search-view", ".im-create-menu", ".xim-skin-menu", ".im-detail", ".im-img-modal", ".im-video-modal"].map((s) => document.querySelector(s)).filter(Boolean);
       playerBorrow.release({ pauseMedia: true, reason: "remove-shell" });
-      closeColleagueChat();
+      close();
+      closeColleagueChat({ restoreFocus: false });
       restoreNativeCommentEditor();
       removeSearchView();
       removeChatPanel();
@@ -20113,7 +20624,7 @@ ${hostCss}`;
           lastMountedPath = pathKey;
           setChatId(chatIdFromRoute());
           if (prev !== pathKey) {
-            closeColleagueChat();
+            closeColleagueChat({ restoreFocus: false });
             closeDetailDrawer();
             closeImVideoModal();
             seen.clear();
@@ -20127,12 +20638,46 @@ ${hostCss}`;
         ensureShell();
         highlightRail();
         syncTitle();
+        viewportLayout?.syncRoute(kind, activeColleagueId() || chatIdFromRoute(), pathKey);
+        try {
+          const rawNav = window.sessionStorage.getItem("dingbili-narrow-nav");
+          if (rawNav) {
+            const nav = JSON.parse(rawNav);
+            const stillOnSource = nav && nav.fromHref && nav.fromHref === location.href && nav.targetHref && nav.targetHref !== location.href;
+            if (!stillOnSource) {
+              window.sessionStorage.removeItem("dingbili-narrow-nav");
+              if (nav && Date.now() - Number(nav.ts || 0) < 1e4 && nav.narrow) {
+                const curId = activeColleagueId() || chatIdFromRoute();
+                if (nav.id === curId || nav.targetHref && nav.targetHref === location.href) {
+                  viewportLayout?.openConversation(curId || nav.id, { triggerId: curId || nav.id, kind: "nav" });
+                  const backBtn = document.querySelector(".im-narrow-back-btn");
+                  if (backBtn && backBtn.offsetParent !== null) {
+                    try {
+                      backBtn.focus({ preventScroll: true });
+                    } catch {
+                      backBtn.focus();
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } catch {
+        }
       }
       onColorThemeChange(() => {
         if (!document.body || getViewMode() !== "im" || routeKind() === "other") return;
         ensureTitlebar();
         ensureRail();
         bindSkinButtons();
+      });
+      viewportLayout = createViewportLayoutController({
+        win: window,
+        doc: document,
+        ownership,
+        getActiveConversationKey: () => activeColleagueId() || chatIdFromRoute(),
+        getRouteKind: () => routeKind(),
+        getRouteKey: () => location.pathname + location.search
       });
       lifecycle = createLifecycleCoordinator({
         win: window,
@@ -20147,6 +20692,7 @@ ${hostCss}`;
           bodyWaitScheduled = false;
           lastMountedPath = "";
           ownership.captureFocus(".im-titlebar,.im-rail,.im-strip,.im-list-panel,.im-chat-panel,.im-search-view,.im-create-menu,.xim-skin-menu,.im-detail,.im-img-modal,.im-video-modal");
+          viewportLayout.attach(sessionScope);
           startSessionObservers(sessionScope);
           renderActiveShell(sessionScope);
         },
@@ -20156,6 +20702,8 @@ ${hostCss}`;
           renderActiveShell(sessionScope);
         },
         onUnmountSession() {
+          viewportLayout?.detach();
+          close();
           commentsManager.resetSession({ editorController: commentEditor, clearCache: true, releaseEditor: false });
           removeShell();
           clearPending();
@@ -20235,6 +20783,23 @@ ${hostCss}`;
             }
           };
         },
+        configurable: true
+      });
+      Object.defineProperty(window, "__dingbiliP107State", {
+        value: () => ({
+          version: USERSCRIPT_METADATA.version,
+          themeId: currentSkinId(),
+          colorTheme: getColorTheme(),
+          darkEffective: isDarkEffective(),
+          hideMedia: isHideMedia(),
+          viewport: viewportLayout ? viewportLayout.getState() : null,
+          activeConversationId: activeColleagueId() || chatIdFromRoute(),
+          activeColleagueId: activeColleagueId(),
+          detailOpen: Boolean(detailView && detailView.classList.contains("is-open")),
+          commentThreadOpen: Boolean(active && active.pane && active.pane.isConnected),
+          decorativeClickCount,
+          lastDecorativeAction
+        }),
         configurable: true
       });
       lifecycle.syncNow("init");
