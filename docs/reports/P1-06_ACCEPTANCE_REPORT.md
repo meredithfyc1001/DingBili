@@ -24,7 +24,7 @@
 | **A06-REAL-TM-LIVE** 真实 Chrome + Tampermonkey 匿名只读 B 站 | 真实站点兼容 | **PASS** | 同次 `test:tm:chrome`：`wwwEnabled`（`shells: 1, msgCount: 8, title: "推荐流 - 钉钉"`）、`searchEnabled`（`searchViews: 1, title: "搜索 - 钉钉"`）、`wwwDisabledNative`（`shells: 0, hasNativeHeader: true`）均 **PASS**。 |
 | **A06-FIREFOX** Firefox 浏览器验证 | `P1-08` 安装矩阵 | **NOT TESTED** | 本机无 Firefox，按依赖规划在 P1-08 统一验收。 |
 | **A06-CI-LOCAL** 本地 CI 等价流水线 | `.github/workflows/ci.yml` | **PASS** | 本地执行 `npm.cmd test`（含 `build`、`test:unit` 57/57、`verify:repro`、`test:e2e` 56/56）、`git diff --exit-code dist/DingBili.user.js` 与 `git -C P0-audit/upstream status --porcelain`（空输出）全部退出码 `0`。 |
-| **A06-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PENDING（提交 PR #6 后补记）** | 推送并创建 PR #6 后记录云端 `push` / `pull_request` Run 与 Job ID。 |
+| **A06-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PASS** | PR [#6](https://github.com/meredithfyc1001/DingBili/pull/6)（`head_sha: a82110666f870df1abe14e633ead5f62504933a6`）：`push` Run `#29`（ID `46590775412`，Job `142447802297`，标准 `ubuntu-latest`）与 `pull_request` Run `#30`（ID `46591015378`，Job `142448564987`，标准 `ubuntu-latest`）均为 **`conclusion: success`**。 |
 
 ---
 
