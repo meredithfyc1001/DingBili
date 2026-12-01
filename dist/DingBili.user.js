@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DingBili · B站钉钉皮肤
 // @namespace    https://github.com/meredithfyc1001/DingBili
-// @version      0.1.0-p1.7
+// @version      0.1.0-p1.8
 // @author       DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)
 // @description  基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。
 // @match        https://www.bilibili.com/*
@@ -6854,7 +6854,7 @@ color: #7AA3D6;
 `;
   var CSS_X_VIDEO = `html.im-theme .im-video {
 position: relative; margin-top: 8px; border-radius: 10px; overflow: hidden;
-max-height: 320px; background: #000; cursor: pointer; line-height: 0;
+min-height: 180px; max-height: 320px; background: #000; cursor: pointer; line-height: 0;
 }
 html.im-theme .im-msg-me .im-video { background: #000; }
 html.im-theme .im-video img { width: 100% !important; max-height: 320px !important; object-fit: cover; display: block; }
@@ -12377,7 +12377,7 @@ ${currentModel.hostCss}` : "");
   var USERSCRIPT_METADATA = Object.freeze({
     name: "DingBili · B站钉钉皮肤",
     namespace: "https://github.com/meredithfyc1001/DingBili",
-    version: "0.1.0-p1.7",
+    version: "0.1.0-p1.8",
     author: "DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)",
     description: "基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。",
     match: APPROVED_MATCHES,
@@ -12521,6 +12521,14 @@ SOFTWARE.
       if (observer) observers.add(observer);
       return observer;
     }
+    function removeObserver(observer) {
+      if (!observer) return;
+      observers.delete(observer);
+      try {
+        observer.disconnect?.();
+      } catch {
+      }
+    }
     function scheduleTimeout(fn, ms) {
       if (disposed) return 0;
       const id = setTimeoutFn(() => {
@@ -12643,6 +12651,7 @@ SOFTWARE.
       },
       addListener,
       addObserver,
+      removeObserver,
       setTimeout: scheduleTimeout,
       clearTimeout: cancelTimeout,
       setInterval: scheduleInterval,
@@ -17216,28 +17225,65 @@ ${hostCss}`;
       setTimeout(() => URL.revokeObjectURL(url), 1e3);
     }
     function installSearchCapture(sessionScope) {
-      const observed = /* @__PURE__ */ new WeakSet();
-      const observers = [];
+      const SHADOW_OBSERVE_TAGS = /* @__PURE__ */ new Set([
+        "bili-comments",
+        "bili-comments-header-renderer",
+        "bili-comment-thread-renderer",
+        "bili-comment-replies-renderer",
+        "bili-comment-box"
+      ]);
+      let activeHost = null;
+      const hostObservers = /* @__PURE__ */ new Map();
       const changed2 = () => document.dispatchEvent(new Event("bilishu-native-update"));
-      const scan = (root) => {
-        if (!root) return;
-        for (const el of root.querySelectorAll("*")) {
-          if (!el.shadowRoot) continue;
-          if (!observed.has(el.shadowRoot)) {
-            observed.add(el.shadowRoot);
-            const observer2 = new MutationObserver(changed2);
-            observer2.observe(el.shadowRoot, { childList: true, subtree: true, characterData: true });
-            observers.push(observer2);
-            sessionScope == null ? void 0 : sessionScope.addObserver(observer2);
-            changed2();
+      const clearHostObservers = () => {
+        for (const obs of hostObservers.values()) {
+          try {
+            obs.disconnect();
+          } catch {
           }
-          scan(el.shadowRoot);
+          sessionScope == null ? void 0 : sessionScope.removeObserver?.(obs);
+        }
+        hostObservers.clear();
+        activeHost = null;
+      };
+      const scanElement = (el, stats) => {
+        if (!el || !el.shadowRoot) return;
+        const sr = el.shadowRoot;
+        const tag = String(el.localName || el.tagName || "").toLowerCase();
+        if (SHADOW_OBSERVE_TAGS.has(tag) && !hostObservers.has(sr)) {
+          const observer2 = new MutationObserver(changed2);
+          observer2.observe(sr, { childList: true, subtree: true, characterData: true });
+          hostObservers.set(sr, observer2);
+          sessionScope == null ? void 0 : sessionScope.addObserver(observer2);
+          stats.added += 1;
+        }
+        for (const child of sr.querySelectorAll("*")) {
+          if (child.shadowRoot) scanElement(child, stats);
         }
       };
       const scanHost = () => {
         const host = document.querySelector("bili-comments");
-        if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) return;
-        scan(host.parentNode);
+        if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) {
+          clearHostObservers();
+          return;
+        }
+        if (activeHost && activeHost !== host) {
+          clearHostObservers();
+        }
+        activeHost = host;
+        for (const [sr, obs] of hostObservers.entries()) {
+          if (!sr.host || !sr.host.isConnected) {
+            try {
+              obs.disconnect();
+            } catch {
+            }
+            sessionScope == null ? void 0 : sessionScope.removeObserver?.(obs);
+            hostObservers.delete(sr);
+          }
+        }
+        const stats = { added: 0 };
+        scanElement(host, stats);
+        if (stats.added > 0) changed2();
       };
       activeShadowScanHost = scanHost;
       scanHost();
@@ -17245,15 +17291,14 @@ ${hostCss}`;
         sessionScope.setInterval(scanHost, 1e3);
         sessionScope.onDispose(() => {
           if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
-          observers.forEach((o) => o.disconnect());
-          observers.length = 0;
+          clearHostObservers();
         });
       } else {
         const timer2 = window.setInterval(scanHost, 1e3);
         window.addEventListener("pagehide", () => {
           if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
           clearInterval(timer2);
-          observers.forEach((o) => o.disconnect());
+          clearHostObservers();
         }, { once: true });
       }
     }
@@ -17368,12 +17413,14 @@ ${hostCss}`;
     function clearPending() {
       searchActionState.clear();
       contentObserver == null ? void 0 : contentObserver.disconnect();
+      activeSessionScope == null ? void 0 : activeSessionScope.removeObserver?.(contentObserver);
       contentObserver = null;
       clearTimeout(timer);
       timer = 0;
     }
     function waitForSearchChange() {
       contentObserver == null ? void 0 : contentObserver.disconnect();
+      activeSessionScope == null ? void 0 : activeSessionScope.removeObserver?.(contentObserver);
       contentObserver = null;
       const cards = ".bili-video-card,.video-card,.video-card-reco,.video-page-card-small,.rank-item";
       const mo = new MutationObserver((records2) => {

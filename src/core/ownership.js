@@ -48,6 +48,16 @@ export function createSessionScope(win = typeof window !== 'undefined' ? window 
     return observer;
   }
 
+  function removeObserver(observer) {
+    if (!observer) return;
+    observers.delete(observer);
+    try {
+      observer.disconnect?.();
+    } catch {
+      // ignore disconnect error
+    }
+  }
+
   function scheduleTimeout(fn, ms) {
     if (disposed) return 0;
     const id = setTimeoutFn(() => {
@@ -192,6 +202,7 @@ export function createSessionScope(win = typeof window !== 'undefined' ? window 
     },
     addListener,
     addObserver,
+    removeObserver,
     setTimeout: scheduleTimeout,
     clearTimeout: cancelTimeout,
     setInterval: scheduleInterval,

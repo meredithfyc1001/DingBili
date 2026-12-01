@@ -5925,7 +5925,7 @@ color: #7AA3D6;
 
 const CSS_X_VIDEO = `html.im-theme .im-video {
 position: relative; margin-top: 8px; border-radius: 10px; overflow: hidden;
-max-height: 320px; background: #000; cursor: pointer; line-height: 0;
+min-height: 180px; max-height: 320px; background: #000; cursor: pointer; line-height: 0;
 }
 html.im-theme .im-msg-me .im-video { background: #000; }
 html.im-theme .im-video img { width: 100% !important; max-height: 320px !important; object-fit: cover; display: block; }
