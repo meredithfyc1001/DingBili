@@ -23,8 +23,8 @@
 | **A05-REAL-TM-SYNTHETIC** 真实 Chrome + Tampermonkey 合成样本 | 真实脚本管理器 | **PASS** | 隔离 Chrome `158.0.8127.37` + 篡改猴 `5.5.1`（MV3，SHA-256 精确一致）执行 `npm.cmd run test:tm:chrome`：元信息解析、主/搜索匹配、iframe 隔离、不支持路由与停用/启用恢复均 **PASS**，`pageErrors: []`。 |
 | **A05-REAL-TM-LIVE** 真实 Chrome + Tampermonkey 匿名只读 B 站 | 真实站点兼容 | **PASS** | 同次 `test:tm:chrome`：`wwwEnabled`（`shells: 1, msgCount: 8, title: "推荐流 - 钉钉"`）、`searchEnabled`（`searchViews: 1, title: "搜索 - 钉钉"`）、`wwwDisabledNative`（`shells: 0, hasNativeHeader: true`）均 **PASS**。 |
 | **A05-FIREFOX** Firefox 浏览器验证 | `P1-08` 安装矩阵 | **NOT TESTED** | 本机无 Firefox，按依赖规划在 P1-08 统一验收。 |
-| **A05-CI-LOCAL** 本地 CI 等价流水线 | `.github/workflows/ci.yml` | **PENDING** | 待提交代码后执行并记录。 |
-| **A05-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PENDING** | 待推送并创建 PR 后记录 Run/Job ID。 |
+| **A05-CI-LOCAL** 本地 CI 等价流水线 | `.github/workflows/ci.yml` | **PASS** | 基于提交 `ba394db`（代码冻结面）执行 `npm.cmd run build`、`git diff --exit-code dist/DingBili.user.js`、`npm.cmd run test:unit`（28/28 PASS）与 `npm.cmd run verify:repro`（PASS）全部退出码 `0`。 |
+| **A05-CI-GITHUB** GitHub Actions 云端 CI | Public Repo Runner | **PASS** | PR [#5](https://github.com/meredithfyc1001/DingBili/pull/5)（`head_sha: ba394db5e8428f29ae6232491290365aac82c3aa`）：`push` Run `#24`（ID `46561165158`，Job `142348698784`，标准 `ubuntu-latest`）与 `pull_request` Run `#25`（ID `46561327408`，Job `142349256313`，标准 `ubuntu-latest`）均为 **`conclusion: success`**。 |
 
 ---
 
