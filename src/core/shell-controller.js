@@ -4,9 +4,11 @@ import {
   validateSiteAdapter,
 } from './contracts.js';
 import { createDocumentOwnership, createSessionScope } from './ownership.js';
-
-const MAX_LOCAL_MESSAGES = 100;
-const MAX_LOCAL_TEXT_UNITS = 5000;
+import {
+  createVirtualChatStore,
+  MAX_LOCAL_MESSAGES,
+  MAX_LOCAL_TEXT_UNITS,
+} from './virtual-chat-store.js';
 
 const INTENT_TO_CAPABILITY = Object.freeze({
   selectConversation: null,
@@ -24,40 +26,66 @@ const INTENT_TO_CAPABILITY = Object.freeze({
   openAccount: 'account',
 });
 
-function createDefaultLocalConversations() {
-  const store = new Map();
-  const presets = [
-    { id: 'fake:0', name: '产品需求评审', preview: '李磊：OK，我这边明天出初稿。', time: '09:32' },
-    { id: 'fake:1', name: '前端样式对齐', preview: '王芳：收到，已同步测试同学。', time: '昨天' },
-    { id: 'fake:2', name: '线上问题排查', preview: '张伟：问题已定位，等修复上线。', time: '昨天' },
-  ];
+const DEFAULT_LOCAL_PRESETS = Object.freeze([
+  { id: 'fake:0', name: '产品需求评审', author: '李磊', text: 'OK，我这边明天出初稿。', preview: '李磊：OK，我这边明天出初稿。', time: '09:32' },
+  { id: 'fake:1', name: '前端样式对齐', author: '王芳', text: '收到，已同步测试同学。', preview: '王芳：收到，已同步测试同学。', time: '昨天' },
+  { id: 'fake:2', name: '线上问题排查', author: '张伟', text: '问题已定位，等修复上线。', preview: '张伟：问题已定位，等修复上线。', time: '昨天' },
+]);
+
+function createDefaultLocalConversations({ win = null, storage = undefined, siteId = 'default', origin = '', presets = DEFAULT_LOCAL_PRESETS } = {}) {
+  const store = createVirtualChatStore({
+    ...(storage !== undefined ? { storage } : {}),
+    win,
+    siteId,
+    origin,
+    maxMessages: MAX_LOCAL_MESSAGES,
+    maxTextUnits: MAX_LOCAL_TEXT_UNITS,
+    presets,
+  });
   return {
     list() {
-      return presets.map((p) => {
-        const msgs = store.get(p.id) || [];
-        const last = msgs[msgs.length - 1];
-        return {
-          ...p,
-          isLocal: true,
-          preview: last ? last.text : p.preview,
-          time: last ? last.time : p.time,
-        };
-      });
+      return store.listConversations(presets);
     },
     getMessages(id) {
-      return [...(store.get(id) || [])];
+      return store.getMessages(id).map((m) => ({
+        id: m.id,
+        author: '我',
+        text: m.text,
+        time: m.time,
+        createdAt: m.createdAt,
+        role: m.role,
+        source: m.source,
+        me: true,
+      }));
+    },
+    getStorageStatus(id) {
+      return store.getStorageStatus(id);
+    },
+    getSummary(id) {
+      return store.getSummary(id);
+    },
+    subscribeStorageSync(targetWin, onChange) {
+      return store.subscribeStorageSync(targetWin, onChange);
+    },
+    getDiagnostics() {
+      return store.getDiagnostics();
     },
     send(id, text) {
-      const clean = String(text ?? '').trim().slice(0, MAX_LOCAL_TEXT_UNITS);
-      if (!clean) {
-        return createActionResult('unavailable', { reason: 'empty-local-message' });
+      const res = store.appendMessage(id, text);
+      if (!res.ok) {
+        return createActionResult('unavailable', { reason: res.reason || 'empty-local-message' });
       }
-      const list = [...(store.get(id) || []), { id: `local-${Date.now()}-${Math.random()}`, author: '我', text: clean, time: '刚刚', me: true }];
-      if (list.length > MAX_LOCAL_MESSAGES) {
-        list.splice(0, list.length - MAX_LOCAL_MESSAGES);
-      }
-      store.set(id, list);
-      return createActionResult('confirmed', { data: { id, count: list.length } });
+      return createActionResult('confirmed', {
+        data: {
+          id,
+          count: res.messages.length,
+          persisted: res.persisted,
+          storageStatus: res.storageStatus,
+          reason: res.reason,
+          truncated: res.truncated,
+          message: res.message,
+        },
+      });
     },
   };
 }
@@ -77,10 +105,17 @@ export function createShellController({
   validateSiteAdapter(siteAdapter);
 
   const docOwnership = ownership || (doc ? createDocumentOwnership(doc) : null);
-  const localRepo = localConversations || createDefaultLocalConversations();
+  const localRepo =
+    localConversations ||
+    createDefaultLocalConversations({
+      win,
+      siteId: siteAdapter.id,
+      origin: win?.location?.origin || '',
+    });
 
   let sessionScope = null;
   let unobserveSite = null;
+  let unobserveLocalStorage = null;
   let activeThemeHandle = null;
   let activeThemeId = preferences ? preferences.getSkin() : themeRegistry?.getDefaultThemeId?.() || 'dingtalk';
   let activeLocalChatId = '';
@@ -152,6 +187,7 @@ export function createShellController({
             id: activeLocalChatId,
             title: localList.find((c) => c.id === activeLocalChatId)?.name || activeLocalChatId,
             messages: localRepo.getMessages(activeLocalChatId),
+            storageStatus: localRepo.getStorageStatus?.(activeLocalChatId) || null,
           }
         : null,
       items: snapshot?.items || [],
@@ -171,6 +207,14 @@ export function createShellController({
 
   function unmount({ preserveNativeMode = false } = {}) {
     releaseBorrowedHandles();
+    if (unobserveLocalStorage) {
+      try {
+        unobserveLocalStorage();
+      } catch {
+        // ignore
+      }
+      unobserveLocalStorage = null;
+    }
     if (unobserveSite) {
       try {
         unobserveSite();
@@ -251,6 +295,12 @@ export function createShellController({
       },
       sessionScope,
     );
+
+    if (typeof localRepo.subscribeStorageSync === 'function') {
+      unobserveLocalStorage = localRepo.subscribeStorageSync(win, () => {
+        if (mounted) renderCurrentModel();
+      });
+    }
 
     return activeThemeHandle;
   }

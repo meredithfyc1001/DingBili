@@ -238,6 +238,9 @@ export function createNativeCommentEditorController({
   deepAll = fallbackDeepAll,
   onNativeFallback = null,
   onStateChange = null,
+  onCancelReply = null,
+  onPublishEvent = null,
+  onPublishRetry = null,
 } = {}) {
   let mounted = null;
   let waitingDock = null;
@@ -249,12 +252,42 @@ export function createNativeCommentEditorController({
   let parentReplacedCount = 0;
   let lastParentReplaced = false;
   let lastCancelResult = null;
+  let lastPublishUiState = null;
   let cancelConfirmTimer = 0;
   let currentChatTitle = '当前会话';
 
   const editorListeners = [];
   const replyListeners = [];
   const targetChangeListeners = new Set();
+  const handledPublishEvents = new WeakSet();
+
+  function isTargetConnected(target) {
+    if (!target) return false;
+    if (typeof target.isConnected === 'boolean') return target.isConnected;
+    if (target.host && typeof target.host.isConnected === 'boolean') return target.host.isConnected;
+    return true;
+  }
+
+  function pruneDisconnectedEditorListeners() {
+    for (let i = editorListeners.length - 1; i >= 0; i -= 1) {
+      const entry = editorListeners[i];
+      if (!isTargetConnected(entry.target)) {
+        try {
+          entry.target.removeEventListener?.(entry.type, entry.fn, entry.options);
+        } catch {
+          // ignore
+        }
+        if (entry.disconnect) {
+          try {
+            entry.disconnect();
+          } catch {
+            // ignore
+          }
+        }
+        editorListeners.splice(i, 1);
+      }
+    }
+  }
 
   function addTrackedListener(bucket, target, type, fn, options) {
     if (!target || typeof target.addEventListener !== 'function') return () => {};
@@ -337,7 +370,6 @@ export function createNativeCommentEditorController({
     if (!mounted || !root || mounted.guardedRoots.has(root)) return;
     mounted.guardedRoots.add(root);
     const guardClick = (e) => {
-      if (!sendBlocked) return;
       const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
       const hitPub = path.some(
         (n) =>
@@ -345,11 +377,53 @@ export function createNativeCommentEditorController({
           n.nodeType === 1 &&
           (n.matches?.('#pub button, #pub bili-text-button, [data-pub-btn]') || n.id === 'pub'),
       );
-      if (hitPub) {
+      if (!hitPub) return;
+      if (handledPublishEvents.has(e)) return;
+      handledPublishEvents.add(e);
+
+      const preState = mounted ? inspectNativeReplyState(mounted.host, { deepAll }) : null;
+      const isTopLevel = !activeReply && !preState?.hasActiveTarget;
+      const targetRpid = isTopLevel ? '' : String(activeReply?.rpid || preState?.targetRpid || '');
+
+      if (sendBlocked) {
         e.preventDefault();
         e.stopImmediatePropagation?.();
         e.stopPropagation();
         updateDockUi();
+        onPublishEvent?.({
+          stage: 'blocked',
+          reason: 'editor-send-blocked',
+          isTopLevel,
+          targetRpid,
+          nativeState: preState,
+        });
+        return;
+      }
+
+      if (onPublishEvent && mounted) {
+        const checkHost = mounted.host;
+        const activeBox = isTopLevel ? preState?.topBox : preState?.inlineBox || preState?.topBox;
+        Promise.resolve().then(() => {
+          if (!mounted || mounted.host !== checkHost) return;
+          const hostStatus =
+            activeBox?.getAttribute?.('data-publish-status') ||
+            checkHost.getAttribute?.('data-publish-status') ||
+            '';
+          const hostReason =
+            activeBox?.getAttribute?.('data-publish-reason') ||
+            checkHost.getAttribute?.('data-publish-reason') ||
+            '';
+          onPublishEvent({
+            stage: 'delegated',
+            isTopLevel,
+            targetRpid,
+            hostStatus: String(hostStatus || '').trim(),
+            hostReason: String(hostReason || '').trim(),
+            activeBox,
+            host: checkHost,
+            nativeState: preState,
+          });
+        });
       }
     };
     const guardKeydown = (e) => {
@@ -359,19 +433,54 @@ export function createNativeCommentEditorController({
         e.stopImmediatePropagation?.();
         e.stopPropagation();
         updateDockUi();
+        const preState = mounted ? inspectNativeReplyState(mounted.host, { deepAll }) : null;
+        onPublishEvent?.({
+          stage: 'blocked',
+          reason: 'editor-send-blocked',
+          isTopLevel: !activeReply && !preState?.hasActiveTarget,
+          targetRpid: String(activeReply?.rpid || preState?.targetRpid || ''),
+          nativeState: preState,
+        });
       }
     };
     addTrackedListener(editorListeners, root, 'click', guardClick, true);
     addTrackedListener(editorListeners, root, 'keydown', guardKeydown, true);
   }
 
+  function observePublishStatusOnElement(el) {
+    if (!mounted || !el || mounted.observedStatusEls.has(el)) return;
+    const MutationObs = win?.MutationObserver || globalThis.MutationObserver;
+    if (typeof MutationObs !== 'function') return;
+    mounted.observedStatusEls.add(el);
+    const checkHost = mounted.host;
+    const obs = new MutationObs(() => {
+      if (!mounted || mounted.host !== checkHost) return;
+      const hostStatus = String(el.getAttribute?.('data-publish-status') || '').trim();
+      if (!hostStatus) return;
+      const hostReason = String(el.getAttribute?.('data-publish-reason') || '').trim();
+      onPublishEvent?.({
+        stage: 'status-update',
+        hostStatus,
+        hostReason,
+        host: checkHost,
+        sourceElement: el,
+      });
+    });
+    obs.observe(el, { attributes: true, attributeFilter: ['data-publish-status', 'data-publish-reason'] });
+    editorListeners.push({ disconnect: () => obs.disconnect(), target: el, type: 'publish-status-observer', fn: null });
+  }
+
   function skinNative(host) {
     if (!mounted || !host) return;
+    pruneDisconnectedEditorListeners();
     const shadowEls = [
       host,
       ...deepAll('bili-comments-header-renderer,bili-comment-box,bili-comment-rich-textarea,bili-comment-thread-renderer', host.shadowRoot || host),
     ];
     for (const el of shadowEls) {
+      if (el.tagName === 'BILI-COMMENT-BOX' || el.tagName === 'BILI-COMMENTS') {
+        observePublishStatusOnElement(el);
+      }
       if (!el.shadowRoot || !EDITOR_CSS[el.tagName]) continue;
       if (!el.shadowRoot.querySelector?.('style[data-bilishu-editor]')) {
         const style = doc.createElement('style');
@@ -493,6 +602,71 @@ export function createNativeCommentEditorController({
         warning.hidden = true;
         warning.innerHTML = '';
       }
+    }
+
+    renderPublishStatus(dock);
+  }
+
+  function renderPublishStatus(dock) {
+    const statusBar = dock?.querySelector?.('.im-native-publish-status');
+    if (!statusBar) return;
+    const st = lastPublishUiState;
+    if (!st || !st.siteConfirmedPublish) {
+      statusBar.hidden = true;
+      statusBar.removeAttribute?.('data-publish-status');
+      statusBar.removeAttribute?.('data-entered-editor');
+      statusBar.removeAttribute?.('data-clicked-native');
+      statusBar.removeAttribute?.('data-is-top-level');
+      statusBar.removeAttribute?.('data-target-rpid');
+      statusBar.innerHTML = '';
+      return;
+    }
+
+    const phase = String(st.siteConfirmedPublish);
+    const reason = String(st.reason || '').trim();
+    statusBar.hidden = false;
+    statusBar.setAttribute?.('data-publish-status', phase);
+    statusBar.setAttribute?.('data-entered-editor', st.enteredEditor ? '1' : '0');
+    statusBar.setAttribute?.('data-clicked-native', st.clickedNativeAction ? '1' : '0');
+    statusBar.setAttribute?.('data-is-top-level', st.isTopLevel ? '1' : '0');
+    statusBar.setAttribute?.('data-target-rpid', String(st.targetRpid || ''));
+
+    let msg = '';
+    let showRetry = false;
+    if (phase === 'confirmed') {
+      msg = st.isTopLevel ? '原站已确认发表顶层评论' : '原站已确认发表回复';
+    } else if (phase === 'pending') {
+      msg = '已委托原站提交，等待原站确认结果';
+    } else if (phase === 'rejected') {
+      msg = `原站拒绝本次发表${reason ? `（${reason}）` : ''}，未发布`;
+      showRetry = true;
+    } else if (phase === 'failed') {
+      msg = `评论提交失败${reason ? `（${reason}）` : ''}，未发布`;
+      showRetry = true;
+    } else if (phase === 'blocked') {
+      msg = `已暂停皮肤内发送${reason ? `（${reason}）` : ''}，未触发原站写入`;
+    } else {
+      msg = '正在等待原站反馈';
+    }
+
+    statusBar.innerHTML = '';
+    const textSpan = doc.createElement('span');
+    textSpan.textContent = msg;
+    statusBar.append(textSpan);
+    if (showRetry) {
+      const retryBtn = doc.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'im-publish-retry-btn';
+      retryBtn.setAttribute('data-act', 'publish-retry');
+      retryBtn.textContent = '重试发送';
+      statusBar.append(retryBtn);
+    }
+  }
+
+  function setPublishStatus(result) {
+    lastPublishUiState = result ? { ...result } : null;
+    if (mounted) {
+      renderPublishStatus(mounted.dock);
     }
   }
 
@@ -626,6 +800,7 @@ export function createNativeCommentEditorController({
         '<div class="im-native-comment-caption"><span>评论到当前视频</span><button type="button" class="im-cancel-reply" hidden>取消回复</button><button type="button" class="im-native-comment-fallback">原版评论</button></div>' +
         '<div class="im-reply-preview" hidden></div>' +
         '<div class="im-native-comment-warning" role="alert" hidden></div>' +
+        '<div class="im-native-publish-status" role="status" hidden></div>' +
         '<div class="im-native-comment-slot"></div>';
       panel.append(dock);
       dock.querySelector('.im-native-comment-slot').append(host);
@@ -644,6 +819,7 @@ export function createNativeCommentEditorController({
         attrs: new Map(),
         nodes: new Set(),
         guardedRoots: new WeakSet(),
+        observedStatusEls: new WeakSet(),
       };
       lastParentReplaced = false;
 
@@ -651,7 +827,8 @@ export function createNativeCommentEditorController({
       const fallbackBtn = dock.querySelector('.im-native-comment-fallback');
       addTrackedListener(editorListeners, cancelBtn, 'click', (e) => {
         e.preventDefault();
-        cancelReply();
+        if (typeof onCancelReply === 'function') onCancelReply();
+        else cancelReply();
       });
       addTrackedListener(editorListeners, fallbackBtn, 'click', (e) => {
         e.preventDefault();
@@ -664,6 +841,12 @@ export function createNativeCommentEditorController({
           e.preventDefault();
           release({ reason: 'cancel-unconfirmed-fallback' });
           onNativeFallback?.('cancel-unconfirmed-fallback');
+          return;
+        }
+        const retryBtn = e.target?.closest?.('[data-act="publish-retry"]');
+        if (retryBtn) {
+          e.preventDefault();
+          onPublishRetry?.();
         }
       });
       attachPublishGuardToRoot(dock);
@@ -695,8 +878,10 @@ export function createNativeCommentEditorController({
     }
 
     const prevReply = activeReply;
+    lastPublishUiState = null;
     clearTrackedListeners(replyListeners);
     clearReplyAttributes(mounted.host);
+    pruneDisconnectedEditorListeners();
 
     mounted.host.setAttribute('data-bilishu-reply', '1');
     mounted.host.setAttribute('data-dingbili-reply', '1');
@@ -782,8 +967,10 @@ export function createNativeCommentEditorController({
 
     const prevReply = activeReply;
     activeReply = null;
+    lastPublishUiState = null;
     clearTrackedListeners(replyListeners);
     clearReplyAttributes(mounted.host);
+    pruneDisconnectedEditorListeners();
 
     let delegated = 0;
     let mechanism = 'none';
@@ -807,6 +994,7 @@ export function createNativeCommentEditorController({
     }
 
     const after = inspectNativeReplyState(mounted.host, { deepAll });
+    pruneDisconnectedEditorListeners();
 
     if (before.hasActiveTarget && !after.hasActiveTarget) {
       cancelConfirmed = true;
@@ -937,6 +1125,7 @@ export function createNativeCommentEditorController({
     clearTrackedListeners(replyListeners);
     clearTrackedListeners(editorListeners);
     targetChangeListeners.clear();
+    lastPublishUiState = null;
 
     if (!mounted) {
       activeReply = null;
@@ -1076,6 +1265,7 @@ export function createNativeCommentEditorController({
     cancelReply,
     confirmReplyTarget,
     subscribeTargetChange,
+    setPublishStatus,
     release,
     getState,
     inspectNativeState: () => inspectNativeReplyState(mounted?.host || null, { deepAll }),

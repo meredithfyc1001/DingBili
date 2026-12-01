@@ -48,6 +48,11 @@ import {
 } from "./parsers.js";
 import { openNativeAccountEntry, readNativeAccountState } from "../sites/bilibili/account-entry.js";
 import { createNativeCommentEditorController } from "../sites/bilibili/comment-editor.js";
+import {
+  createCommentsManager,
+  findSubPaginationControl,
+  formatPaginationLabel
+} from "../sites/bilibili/comments-manager.js";
 import { createFeedSyncEngine, SHELL_IGNORE_SELECTOR, computeFeedFieldSig } from "../sites/bilibili/feed-sync.js";
 import { createPlayerBorrowManager } from "../sites/bilibili/player-borrow.js";
 import {
@@ -62,6 +67,7 @@ import { createLifecycleCoordinator } from "../core/lifecycle.js";
 import { createDocumentOwnership } from "../core/ownership.js";
 import { createPreferenceStore } from "../core/preferences.js";
 import { createAdapterRegistry } from "../core/registry.js";
+import { createVirtualChatStore } from "../core/virtual-chat-store.js";
 import { createBilibiliSiteAdapter } from "../sites/bilibili/adapter.js";
 import { getBilibiliHostCss } from "../sites/bilibili/host-styles.js";
 import { ICONS, getThemeIcon } from "../themes/shared/icons.js";
@@ -103,6 +109,18 @@ export function startBaselineRuntime(options = {}) {
       origin: currentOrigin,
       defaultSkin: DEFAULT_SKIN_ID,
     });
+  const virtualChatStore = createVirtualChatStore({
+    win: window,
+    siteId: activeSiteAdapter.id,
+    origin: currentOrigin,
+    allowedChatIds: COLLEAGUES.map((c) => c.id),
+    presets: COLLEAGUES,
+  });
+  let localSendCount = 0;
+  let lastLocalSendResult = null;
+  let publicWriteCount = 0;
+  let lastObservedPublishResult = null;
+  let delegatingPublishFromManager = false;
 
   const ownership = createDocumentOwnership(document);
   let lifecycle = null;
@@ -1131,7 +1149,6 @@ export function startBaselineRuntime(options = {}) {
     }
   }
   let active$1 = null;
-  const messages = /* @__PURE__ */ new Map();
   function changed() {
     document.dispatchEvent(new Event("bilishu-colleague-change"));
   }
@@ -1154,31 +1171,89 @@ export function startBaselineRuntime(options = {}) {
     for (const [el, inert] of old.inert) if (el.isConnected) el.inert = inert;
     changed();
   }
-  function row(name, text2, time, self = false) {
-    return `<div class="im-colleague-message${self ? " me" : ""}">${personAvatarHtml("im-msg-avatar", name, "", name, true)}<div><div class="im-colleague-author">${escapeHtml(name)} <time>${escapeHtml(time)}</time></div><div class="im-colleague-bubble">${escapeHtml(text2).replace(/\n/g, "<br>")}</div></div></div>`;
+  function formatStorageDegradeReason(reason) {
+    if (reason === "quota-exceeded") return "存储配额已满";
+    if (reason === "storage-unavailable") return "浏览器存储不可用";
+    if (reason === "storage-write-failed") return "本地写入失败";
+    if (reason === "storage-read-failed") return "本地读取失败";
+    return reason || "本地存储不可用";
+  }
+  function renderColleagueStorageBanner(pane, status) {
+    const banner = pane.querySelector(".im-colleague-storage-banner");
+    const note = pane.querySelector(".im-colleague-compose small");
+    const isMemoryOnly = Boolean(status && status.status === "memory-only");
+    if (banner) {
+      banner.dataset.storageStatus = isMemoryOnly ? "memory-only" : "persisted";
+      if (isMemoryOnly) {
+        banner.hidden = false;
+        banner.dataset.storageReason = status.reason || "storage-unavailable";
+        banner.textContent = `本地存储降级（${formatStorageDegradeReason(status.reason)}）：当前聊天记录仅在本次页面内存可见，刷新或重启后无法恢复，不会发送至 B 站。`;
+      } else {
+        banner.hidden = true;
+        banner.removeAttribute("data-storage-reason");
+        banner.textContent = "";
+      }
+    }
+    if (note) {
+      note.textContent = isMemoryOnly
+        ? "本地模拟 · 仅本次内存可见（存储降级，不触发原站写入）"
+        : "本地模拟会话 · 仅保存在当前浏览器与站点，不触发原站写入";
+    }
+  }
+  function colleagueRow({ id = "", name, text: text2, time, self = false, isPreset = false }) {
+    const badge = '<span class="im-local-badge" data-local-simulated="1">本地模拟</span>';
+    const authorMeta = self
+      ? `${badge}${escapeHtml(name)} <time>${escapeHtml(time)}</time>`
+      : `${escapeHtml(name)} <time>${escapeHtml(time)}</time>${badge}`;
+    return `<div class="im-colleague-message${self ? " me" : ""}" data-local-simulated="1"${isPreset ? ' data-preset="1"' : ' data-source="local-simulated"'} data-msg-id="${escapeHtml(id)}">${personAvatarHtml("im-msg-avatar", name, "", name, true)}<div><div class="im-colleague-author">${authorMeta}</div><div class="im-colleague-bubble">${escapeHtml(text2).replace(/\n/g, "<br>")}</div></div></div>`;
   }
   function openColleagueChat(id) {
     const data = COLLEAGUES.find((c) => c.id === id), panel = document.querySelector(".im-chat-panel");
     if (!data || !panel) return;
     if ((active$1 == null ? void 0 : active$1.id) === id) return;
     closeColleagueChat();
-    closeImVideoModal();
+    if (activeVideoModal) closeImVideoModal();
     const pane = document.createElement("section");
     pane.className = "im-colleague-view";
     pane.dataset.id = id;
+    pane.dataset.localSimulated = "1";
     pane.setAttribute("aria-label", data.name);
-    pane.innerHTML = `<header><div>${personAvatarHtml("im-msg-avatar", data.author, "", id, true)}<strong>${escapeHtml(displayTitle(id, data.name))}</strong></div><button class="im-colleague-close" aria-label="返回视频会话">×</button></header><div class="im-colleague-history"></div><form class="im-colleague-compose"><textarea aria-label="本地会话输入" placeholder="发送给 ${escapeHtml(data.name)}"></textarea><div><small>仅本地模拟会话</small><button type="submit">发送</button></div></form>`;
+    pane.innerHTML = `<header><div>${personAvatarHtml("im-msg-avatar", data.author, "", id, true)}<strong>${escapeHtml(displayTitle(id, data.name))}</strong><span class="im-local-badge" data-local-simulated="1">本地模拟</span></div><button type="button" class="im-colleague-close" aria-label="返回视频会话">×</button></header><div class="im-colleague-storage-banner" role="status" data-storage-status="persisted" hidden></div><div class="im-colleague-history"></div><form class="im-colleague-compose"><textarea aria-label="本地会话输入" placeholder="发送给 ${escapeHtml(data.name)}"></textarea><div><small>本地模拟会话 · 仅保存在当前浏览器与站点，不触发原站写入</small><button type="submit">发送</button></div></form>`;
     const inert = [...panel.children].map((el) => [el, el.inert]);
     inert.forEach(([el]) => {
       el.inert = true;
     });
     panel.append(pane);
-    active$1 = { id, pane, inert };
+    let imeComposing = false;
     function render() {
       const body = pane.querySelector(".im-colleague-history");
-      body.innerHTML = row(data.author, data.text, data.time) + (messages.get(id) || []).map((m) => row("我", m.text, m.time, true)).join("");
+      const userMsgs = virtualChatStore.getMessages(id);
+      const storageStatus = virtualChatStore.getStorageStatus(id);
+      const presetHtml = colleagueRow({
+        id: `preset:${id}`,
+        name: data.author,
+        text: data.text,
+        time: data.time,
+        self: false,
+        isPreset: true
+      });
+      const userHtml = userMsgs
+        .map((m) =>
+          colleagueRow({
+            id: m.id,
+            name: "我",
+            text: m.text,
+            time: m.time,
+            self: true,
+            isPreset: false
+          })
+        )
+        .join("");
+      body.innerHTML = presetHtml + userHtml;
       body.scrollTop = body.scrollHeight;
+      renderColleagueStorageBanner(pane, storageStatus);
     }
+    active$1 = { id, pane, inert, render };
     pane.querySelector(".im-colleague-close").onclick = closeColleagueChat;
     pane.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -1186,25 +1261,49 @@ export function startBaselineRuntime(options = {}) {
         closeColleagueChat();
       }
     });
+    const textarea = pane.querySelector("textarea");
+    textarea.addEventListener("compositionstart", () => {
+      imeComposing = true;
+    });
+    textarea.addEventListener("compositionend", () => {
+      imeComposing = false;
+    });
+    textarea.addEventListener("blur", () => {
+      imeComposing = false;
+    });
     pane.querySelector("form").onsubmit = (e) => {
       e.preventDefault();
-      const box = pane.querySelector("textarea"), text2 = box.value.trim();
-      if (!text2) return;
-      const list = messages.get(id) || [];
-      list.push({ text: text2.slice(0, 5e3), time: (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) });
-      messages.set(id, list.slice(-100));
-      box.value = "";
+      if (imeComposing) return;
+      const text2 = textarea.value;
+      if (!text2.trim()) return;
+      const res = virtualChatStore.appendMessage(id, text2);
+      if (!res.ok) return;
+      localSendCount += 1;
+      lastLocalSendResult = {
+        chatId: id,
+        persisted: res.persisted,
+        storageStatus: res.storageStatus,
+        reason: res.reason,
+        truncated: res.truncated,
+        evictedCount: res.evictedCount,
+        messageCount: res.messages.length
+      };
+      textarea.value = "";
       render();
+      changed();
     };
-    pane.querySelector("textarea").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        if (imeComposing || e.isComposing || e.keyCode === 229) {
+          return;
+        }
         e.preventDefault();
         pane.querySelector("form").requestSubmit();
       }
     });
     render();
     changed();
-    pane.querySelector("textarea").focus();
+    textarea.focus();
   }
   function skinCss() {
     const id = currentSkinId();
@@ -1330,185 +1429,175 @@ export function startBaselineRuntime(options = {}) {
       }, ms);
     }
   }
-  let scope = "", scopeHost = null, serial = 0;
-  let records = /* @__PURE__ */ new WeakMap();
-  const threads = /* @__PURE__ */ new Map(), pending$1 = /* @__PURE__ */ new Map();
-  const ROOT = "bili-comment-renderer, .reply-item";
-  const CHILD = "bili-comment-reply-renderer, .sub-reply-item";
-  const first = (selector, root) => root && deepAll(selector, root)[0];
-  function textWithEmoji(node) {
-    if (!node) return "";
-    if (node.nodeType === 3) return node.textContent;
-    if (node.nodeType !== 1) return "";
-    if (node.tagName === "IMG") return node.getAttribute("alt") || "";
-    if (node.tagName === "BR") return "\n";
-    return [...node.childNodes].map(textWithEmoji).join("");
-  }
-  function readComment(host) {
-    var _a, _b;
-    const root = host.shadowRoot || host;
-    const body = first("#contents, .reply-content, .sub-reply-content", root);
-    const name = first("#user-name, .user-name, .sub-user-name", root);
-    const photos = deepAll("bili-comment-pictures-renderer", root).flatMap((el) => deepAll("img", el.shadowRoot || el).map((i) => safeImage(i.src))).filter(Boolean);
-    const text2 = textWithEmoji(body).trim();
-    if (!(name == null ? void 0 : name.textContent.trim()) || !text2 && !photos.length) return null;
-    const avatar = first("#user-avatar", root);
-    const img = avatar && first("img", avatar.shadowRoot || avatar);
+  let activeShadowScanHost = null;
+  function toUiComment(rec, { includeSubSummary = false } = {}) {
+    if (!rec) return null;
+    const subReplies = Array.isArray(rec.subReplies) ? rec.subReplies.map((s) => toUiComment(s)) : [];
+    const subPagination = rec.subPagination || null;
+    const subLabel = subPagination ? formatPaginationLabel(subPagination, { unit: "条回复" }) : "";
     return {
-      name: name.textContent.trim(),
-      text: text2 || "[图片]",
-      avatar: safeImage((img == null ? void 0 : img.src) || ""),
-      profileHref: name.href || ((_a = name.querySelector("a")) == null ? void 0 : _a.href) || (avatar == null ? void 0 : avatar.href) || "",
-      handle: "",
-      time: ((_b = first("#pubdate, .reply-time, .sub-reply-time", root)) == null ? void 0 : _b.textContent.trim()) || "",
-      photos,
+      id: rec.commentKey,
+      commentKey: rec.commentKey,
+      rpid: rec.rpid || "",
+      rootRpid: rec.rootRpid || "",
+      parentRpid: rec.parentRpid || "",
+      floorIndex: rec.floorIndex,
+      replyIndex: rec.replyIndex,
+      identityConfidence: rec.identityConfidence || "host-only",
+      recycled: Boolean(rec.recycled),
+      domConnected: Boolean(rec.domConnected),
+      name: rec.authorName,
+      handle: rec.authorHandle || "",
+      profileHref: rec.profileHref || "",
+      avatar: rec.avatar || "",
+      time: rec.time || "",
+      text: rec.bodyText || rec.contentText || "",
+      contentText: rec.contentText || "",
+      photos: [...(rec.images || [])],
+      emojis: [...(rec.emojis || [])],
+      historicalQuote: rec.historicalQuote ? { ...rec.historicalQuote } : null,
       isComment: true,
-      replyCount: "",
-      rpid: host.getAttribute("data-id") || host.getAttribute("rpid") || ""
+      isRoot: Boolean(rec.isRoot),
+      replies: subReplies,
+      subPagination,
+      subPaginationLabel: subLabel,
+      replyCount: subPagination
+        ? String(subPagination.knownTotal !== null ? subPagination.knownTotal : subPagination.loadedCount)
+        : String(subReplies.length),
+      replyCountKnown: subPagination ? subPagination.knownTotal !== null : false,
+      hasMore: Boolean(subPagination && subPagination.hasMore),
+      showRepliesLink:
+        includeSubSummary &&
+        Boolean(
+          subReplies.length > 0 ||
+            (subPagination && subPagination.hasMore) ||
+            (subPagination && subPagination.knownTotal !== null && subPagination.knownTotal > 0) ||
+            (subPagination && (subPagination.status === "error" || subPagination.status === "timeout"))
+        )
     };
   }
-  function ancestorThread(host) {
-    var _a, _b;
-    let el = host;
-    while (el) {
-      if ((_a = el.matches) == null ? void 0 : _a.call(el, "bili-comment-thread-renderer, .reply-item")) return el;
-      el = el.parentElement || ((_b = el.getRootNode()) == null ? void 0 : _b.host);
-    }
-    return host;
-  }
-  function control(root) {
-    const more = first("#view-more bili-text-button, #view-more button, .view-more .view-more-btn", root);
-    if (more) return more;
-    return deepAll("#pagination-body bili-text-button, .reply-page .next", root).find((e) => /^(下一页|下页)$/.test(e.textContent.trim()) && !e.hasAttribute("disabled") && !e.classList.contains("disabled"));
-  }
-  function signature$1(root) {
-    return JSON.stringify(deepAll(CHILD, root).map((h) => {
-      const c = readComment(h);
-      return c ? [c.rpid, c.name, c.time, c.text, c.photos] : null;
-    }));
-  }
-  function resetScope() {
-    const next = location.pathname + location.search, host = document.querySelector("bili-comments");
-    if (next !== scope || host !== scopeHost) {
-      scope = next;
-      scopeHost = host;
-      records = /* @__PURE__ */ new WeakMap();
-      threads.clear();
-      pending$1.clear();
-    }
-  }
-  function harvestCommentThreads() {
-    var _a;
-    resetScope();
-    const out = [];
-    for (const host of deepAll(ROOT)) {
-      if (host.closest(".im-chat-panel") || host.matches(".sub-reply-item")) continue;
-      const comment = readComment(host);
-      if (!comment) continue;
-      const container = ancestorThread(host), root = container.shadowRoot || container;
-      const identity = comment.rpid || JSON.stringify([comment.profileHref, comment.name, comment.text, comment.photos]);
-      let record = records.get(host);
-      if (!record || record.identity !== identity) {
-        if (record) threads.delete(record.id);
-        record = { id: "bili-comment-" + ++serial, identity, host, container, children: /* @__PURE__ */ new Map(), replyHosts: /* @__PURE__ */ new Map(), total: null };
-        records.set(host, record);
-        threads.set(record.id, record);
-      }
-      const countText = ((_a = first("#view-more, .view-more", root)) == null ? void 0 : _a.textContent) || "";
-      const count = countText.match(/共\s*([\d,]+)\s*条回复/);
-      if (count) record.total = Number(count[1].replace(/,/g, ""));
-      const occurrences = /* @__PURE__ */ new Map();
-      record.replyHosts.clear();
-      for (const child of deepAll(CHILD, root)) {
-        const reply = readComment(child);
-        if (!reply) continue;
-        const base = reply.rpid || JSON.stringify([reply.profileHref, reply.name, reply.time, reply.text, reply.photos]);
-        const n = occurrences.get(base) || 0;
-        occurrences.set(base, n + 1);
-        const key = base + "|" + n;
-        const old = record.children.get(key);
-        record.children.set(key, { ...reply, id: (old == null ? void 0 : old.id) || record.id + "-reply-" + ++serial, rootId: record.id });
-        record.replyHosts.set(record.children.get(key).id, child);
-      }
-      const replies = [...record.children.values()].map((r) => ({ ...r }));
-      for (const reply of replies) {
-        const match = reply.text.match(/^回复\s*@?(.+?)\s*[:：]\s*/);
-        const target = match == null ? void 0 : match[1].trim();
-        const candidates = target ? [comment, ...replies].filter((r) => r.name === target && r.id !== reply.id) : [comment];
-        const ref = candidates.length === 1 ? candidates[0] : null;
-        reply.replyRef = { name: target || comment.name, snippet: (ref == null ? void 0 : ref.text.slice(0, 100)) || "" };
-        if (match) reply.text = reply.text.slice(match[0].length);
-      }
-      const hasMore = !!control(root);
-      record.data = {
-        ...comment,
-        id: record.id,
-        replies,
-        replyCount: String(record.total ?? replies.length),
-        replyCountKnown: record.total !== null || !hasMore,
-        hasMore
+  function handleEditorPublishEvent(ev) {
+    if (!ev || delegatingPublishFromManager) return;
+    if (ev.stage === "blocked") {
+      lastObservedPublishResult = {
+        enteredEditor: true,
+        clickedNativeAction: false,
+        siteConfirmedPublish: "blocked",
+        targetRpid: String(ev.targetRpid || ""),
+        isTopLevel: Boolean(ev.isTopLevel),
+        callbackCount: 0,
+        reason: ev.reason || "editor-send-blocked"
       };
-      out.push(record.data);
+      commentEditor.setPublishStatus(lastObservedPublishResult);
+      return;
     }
-    for (const [id, r] of threads) if (!r.host.isConnected) threads.delete(id);
-    return out;
+    if (ev.stage === "delegated") {
+      publicWriteCount += 1;
+      const rawStatus = String(ev.hostStatus || "").trim();
+      let siteConfirmedPublish = "pending";
+      if (rawStatus === "confirmed") siteConfirmedPublish = "confirmed";
+      else if (rawStatus === "rejected") siteConfirmedPublish = "rejected";
+      else if (rawStatus === "failed" || rawStatus === "error") siteConfirmedPublish = "failed";
+      const reason =
+        ev.hostReason ||
+        (siteConfirmedPublish === "confirmed"
+          ? "host-status-confirmed"
+          : siteConfirmedPublish === "pending"
+            ? "awaiting-site-confirmation"
+            : rawStatus);
+      lastObservedPublishResult = {
+        enteredEditor: true,
+        clickedNativeAction: true,
+        siteConfirmedPublish,
+        targetRpid: String(ev.targetRpid || ""),
+        isTopLevel: Boolean(ev.isTopLevel),
+        callbackCount: 1,
+        reason
+      };
+      commentEditor.setPublishStatus(lastObservedPublishResult);
+      return;
+    }
+    if (ev.stage === "status-update" && lastObservedPublishResult && lastObservedPublishResult.clickedNativeAction) {
+      const rawStatus = String(ev.hostStatus || "").trim();
+      let nextPhase = lastObservedPublishResult.siteConfirmedPublish;
+      if (rawStatus === "confirmed") nextPhase = "confirmed";
+      else if (rawStatus === "rejected") nextPhase = "rejected";
+      else if (rawStatus === "failed" || rawStatus === "error") nextPhase = "failed";
+      else if (rawStatus === "pending") nextPhase = "pending";
+      lastObservedPublishResult = {
+        ...lastObservedPublishResult,
+        siteConfirmedPublish: nextPhase,
+        reason: ev.hostReason || lastObservedPublishResult.reason
+      };
+      commentEditor.setPublishStatus(lastObservedPublishResult);
+    }
+  }
+  async function handleEditorPublishRetry() {
+    delegatingPublishFromManager = true;
+    try {
+      const res = await commentsManager.submitPublicComment({ editorController: commentEditor });
+      if (res.clickedNativeAction) {
+        publicWriteCount += 1;
+      }
+      lastObservedPublishResult = res;
+      commentEditor.setPublishStatus(res);
+      return res;
+    } finally {
+      delegatingPublishFromManager = false;
+    }
+  }
+  const commentEditor = createNativeCommentEditorController({
+    doc: document,
+    win: window,
+    deepAll,
+    onNativeFallback: () => nativeMode(),
+    onCancelReply: () => {
+      lastObservedPublishResult = null;
+      commentEditor.setPublishStatus(null);
+      return commentsManager.cancelReplyTarget({ editorController: commentEditor });
+    },
+    onPublishEvent: handleEditorPublishEvent,
+    onPublishRetry: handleEditorPublishRetry
+  });
+  const commentsManager = createCommentsManager({
+    doc: document,
+    win: window,
+    deepQueryAll: deepAll,
+    editorController: commentEditor,
+    getHost: () => document.querySelector("bili-comments")
+  });
+  function syncCommentsVideoScope({ preserveCache = true } = {}) {
+    const vid = (statusInfo() == null ? void 0 : statusInfo().id) || (currentVideo() == null ? void 0 : currentVideo().id) || "";
+    const cur = commentsManager.getTokens().activeVideoId;
+    if (vid !== cur) {
+      commentsManager.setActiveVideo(vid, { editorController: commentEditor, preserveCache });
+      lastObservedPublishResult = null;
+      commentEditor.setPublishStatus(null);
+    }
+    return vid;
+  }
+  function harvestCommentThreads(targetVideoId = "") {
+    const vid = targetVideoId || syncCommentsVideoScope({ preserveCache: true });
+    if (!vid) return [];
+    if (commentsManager.getTokens().activeVideoId !== vid) {
+      commentsManager.setActiveVideo(vid, { editorController: commentEditor, preserveCache: true });
+    }
+    const scan = commentsManager.scanComments({ videoId: vid });
+    if (scan.stale) return [];
+    return (scan.roots || []).map((r) => toUiComment(r, { includeSubSummary: true }));
   }
   function getCommentThread(id) {
-    var _a;
-    harvestCommentThreads();
-    return ((_a = threads.get(id)) == null ? void 0 : _a.data) || null;
-  }
-  function nativeReplyAction(id) {
-    harvestCommentThreads();
-    for (const record of threads.values()) {
-      const host = record.id === id ? record.host : record.replyHosts.get(id);
-      if (!(host == null ? void 0 : host.isConnected)) continue;
-      const root = host.shadowRoot || host;
-      const button = deepAll("button,bili-text-button", root).find((b) => b.textContent.trim() === "回复") || deepAll("#reply", root).find((b) => b.textContent.trim() === "回复");
-      if (button) {
-        const isRoot = record.id === id;
-        const child = !isRoot ? [...record.children.values()].find((c) => c.id === id) : null;
-        return {
-          button,
-          container: record.container,
-          name: isRoot ? record.data.name : (child == null ? void 0 : child.name) || "",
-          rpid: isRoot ? record.data.rpid || "" : (child == null ? void 0 : child.rpid) || "",
-          snippet: isRoot ? record.data.text || "" : (child == null ? void 0 : child.text) || ""
-        };
-      }
-    }
-    return null;
-  }
-  function loadCommentReplies(id) {
-    if (pending$1.has(id)) return pending$1.get(id);
-    const task = (async () => {
-      const data = getCommentThread(id), record = threads.get(id);
-      if (!record || !data) throw new Error("原评论已离开当前页面，请重新打开这一楼。");
-      const root = record.container.shadowRoot || record.container, btn = control(root);
-      if (!btn) {
-        if (Number(data.replyCount) > data.replies.length) throw new Error("原站暂未提供更多回复，已保留读到的内容。");
-        return data;
-      }
-      const before = signature$1(root), expectedScope = scope;
-      btn.click();
-      let lastChange = "";
-      for (let n = 0; n < 80; n++) {
-        await new Promise((r) => setTimeout(r, 100));
-        if (location.pathname + location.search !== expectedScope || !record.host.isConnected) throw new Error("页面已切换，请重新打开评论。");
-        const after = signature$1(root);
-        if (after !== before && deepAll(CHILD, root).some((h) => readComment(h))) {
-          if (after === lastChange) return getCommentThread(id);
-          lastChange = after;
-        } else lastChange = "";
-      }
-      throw new Error("回复加载超时，请重试或到原版检查登录状态。");
-    })();
-    pending$1.set(id, task);
-    task.finally(() => {
-      if (pending$1.get(id) === task) pending$1.delete(id);
-    }).catch(() => {
-    });
-    return task;
+    const vid = syncCommentsVideoScope({ preserveCache: true });
+    if (!vid) return null;
+    commentsManager.scanComments({ videoId: vid });
+    const thread = commentsManager.getThread(id, vid);
+    if (!thread || !thread.root) return null;
+    const uiRoot = toUiComment(
+      { ...thread.root, subReplies: thread.replies, subPagination: thread.pagination },
+      { includeSubSummary: true }
+    );
+    uiRoot.subPaginationLabel = thread.paginationLabel;
+    return uiRoot;
   }
   function pinFromNoteObject(note) {
     return note;
@@ -1519,20 +1608,70 @@ export function startBaselineRuntime(options = {}) {
   }
   function collectNoteComments(id) {
     var _a;
-    return ((_a = currentVideo()) == null ? void 0 : _a.id) === id ? harvestCommentThreads() : [];
+    const curId = (_a = currentVideo()) == null ? void 0 : _a.id;
+    if (!id || curId !== id) return [];
+    return harvestCommentThreads(id);
   }
   async function fetchTweetDetail(id) {
     const pin = getCachedNoteFromState(id);
     if (!pin) return null;
     return { pin, replies: collectNoteComments(id), commentsPending: false, commentsPaging: false };
   }
+  function renderRootPaginationHtml(mainPg) {
+    const pg = mainPg || commentsManager.getRootPaginationState();
+    const label = formatPaginationLabel(pg, { unit: "条评论" });
+    let statusText = "";
+    if (pg.status === "loading") statusText = "正在加载更多主楼评论…";
+    else if (pg.status === "done") statusText = "已加载全部主楼评论";
+    else if (pg.status === "timeout") statusText = "主楼评论加载超时，已保留已加载内容，请重试";
+    else if (pg.status === "error") statusText = `主楼评论加载失败${pg.errorReason ? `（${pg.errorReason}）` : ""}，已保留已加载内容，请重试`;
+    else if (pg.hasMore === false) statusText = "没有更多主楼评论";
+    let btnHtml = "";
+    if (pg.status === "loading") {
+      btnHtml = '<button type="button" class="im-pagination-btn im-root-more-btn" data-comment-action="load-more-root" disabled>加载中…</button>';
+    } else if (pg.status === "error" || pg.status === "timeout") {
+      btnHtml = '<button type="button" class="im-pagination-btn im-root-retry-btn" data-comment-action="retry-root">重试加载评论</button>';
+    } else if (pg.status !== "done" && pg.hasMore !== false) {
+      btnHtml = '<button type="button" class="im-pagination-btn im-root-more-btn" data-comment-action="load-more-root">加载更多评论</button>';
+    }
+    return `<div class="im-comments-pagination" data-pagination-level="main" data-pagination-status="${escapeHtml(pg.status)}" data-loaded-count="${pg.loadedCount}" data-known-total="${pg.knownTotal === null ? "" : escapeHtml(String(pg.knownTotal))}" data-has-more="${pg.hasMore === null ? "unknown" : String(pg.hasMore)}" data-action-count="${pg.actionCount}" data-retry-count="${pg.retryCount}"><div class="im-pagination-meta"><span class="im-pagination-label">${escapeHtml(label)}</span>${statusText ? `<span class="im-pagination-status" role="status">${escapeHtml(statusText)}</span>` : '<span class="im-pagination-status" role="status"></span>'}</div>${btnHtml}</div>`;
+  }
+  function updateRootPaginationBar() {
+    const bar = detailView == null ? void 0 : detailView.querySelector(".im-comments-pagination");
+    if (!bar) return;
+    bar.outerHTML = renderRootPaginationHtml(commentsManager.getRootPaginationState());
+  }
+  async function requestLoadMoreRoot({ isRetry = false } = {}) {
+    const vid = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) || (statusInfo() == null ? void 0 : statusInfo().id) || "";
+    if (!vid) return { ok: false, stale: false, actionTriggered: false, reason: "no-active-video" };
+    syncCommentsVideoScope({ preserveCache: true });
+    commentsManager.scanComments({ videoId: vid });
+    const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+    const tokens = commentsManager.getTokens();
+    const task = isRetry ? commentsManager.retryRoot() : commentsManager.loadMoreRoot();
+    updateRootPaginationBar();
+    const res = await task;
+    if ((lifecycle && !lifecycle.isGenerationActive(reqGen)) || !commentsManager.isTokenCurrent(tokens) || res.stale) {
+      return res;
+    }
+    const refreshed = commentsManager.getComments(vid).map((r) => toUiComment(r, { includeSubSummary: true }));
+    if (lastThreadDetail && lastThreadDetail.id === vid && lastThreadDetail.detail) {
+      lastThreadDetail.detail.replies = refreshed;
+      renderDetailThread(lastThreadDetail.detail);
+    } else {
+      updateRootPaginationBar();
+    }
+    return res;
+  }
   async function loadMoreComments(id) {
-    loadMoreFeed();
+    const res = await requestLoadMoreRoot({ isRetry: false });
+    if (res && res.stale) return [];
     return collectNoteComments(id);
   }
   async function expandAllComments() {
-    loadMoreFeed();
-    return 0;
+    const pg = commentsManager.getRootPaginationState();
+    const isRetry = pg.status === "error" || pg.status === "timeout";
+    return requestLoadMoreRoot({ isRetry });
   }
   function downloadNoteCommentsAsTxt(pin, replies) {
     const blob = new Blob([pin.text + "\n\n" + replies.map((r) => `${r.name}：${r.text}`).join("\n\n")], { type: "text/plain;charset=utf-8" });
@@ -1567,15 +1706,19 @@ export function startBaselineRuntime(options = {}) {
       if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) return;
       scan(host.parentNode);
     };
+    activeShadowScanHost = scanHost;
+    scanHost();
     if (sessionScope) {
       sessionScope.setInterval(scanHost, 1e3);
       sessionScope.onDispose(() => {
+        if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
         observers.forEach((o) => o.disconnect());
         observers.length = 0;
       });
     } else {
       const timer2 = window.setInterval(scanHost, 1e3);
       window.addEventListener("pagehide", () => {
+        if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
         clearInterval(timer2);
         observers.forEach((o) => o.disconnect());
       }, { once: true });
@@ -1599,13 +1742,8 @@ export function startBaselineRuntime(options = {}) {
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove("on"), 1400);
   }
-  const commentEditor = createNativeCommentEditorController({
-    doc: document,
-    win: window,
-    deepAll,
-    onNativeFallback: () => nativeMode()
-  });
   function restoreNativeCommentEditor() {
+    lastObservedPublishResult = null;
     commentEditor.release({ reason: "restore-editor" });
   }
   function syncNativeCommentEditor() {
@@ -1615,8 +1753,10 @@ export function startBaselineRuntime(options = {}) {
       restoreNativeCommentEditor();
       return;
     }
+    syncCommentsVideoScope({ preserveCache: true });
     const chatTitle = ((_a = document.querySelector(".im-chat-title")) == null ? void 0 : _a.textContent.trim()) || "当前会话";
     commentEditor.mount(panel, { key, chatTitle, sessionScope: activeSessionScope });
+    activeShadowScanHost == null ? void 0 : activeShadowScanHost();
     syncColleagueIsolation();
   }
   function replyInSkin(id) {
@@ -1625,19 +1765,29 @@ export function startBaselineRuntime(options = {}) {
       toast("评论编辑器尚未就绪");
       return;
     }
-    const action = nativeReplyAction(id);
-    if (!action) {
-      toast("这条回复已离开原站当前页，请重新展开后回复");
+    const vid = syncCommentsVideoScope({ preserveCache: true });
+    if (!vid) {
+      toast("当前视频尚未就绪");
       return;
     }
-    commentEditor.enterReplyTarget({
-      commentId: id,
-      rpid: action.rpid || "",
-      name: action.name,
-      snippet: action.snippet || "",
-      threadContainer: action.container,
-      replyButton: action.button
+    commentsManager.scanComments({ videoId: vid });
+    const res = commentsManager.selectReplyTarget({
+      videoId: vid,
+      commentKey: id,
+      editorController: commentEditor
     });
+    if (!res.ok) {
+      if (res.reason === "ambiguous-identity" || res.reason === "ambiguous-target-no-key") {
+        toast("该评论缺少唯一标识，已避免误关联回复，请切回原版操作");
+      } else if (res.reason === "host-disconnected" || res.reason === "reply-button-disconnected") {
+        toast("这条评论已离开原站当前视图，请重新加载或切回原版回复");
+      } else {
+        toast("这条回复已离开原站当前页，请重新展开后回复");
+      }
+      return;
+    }
+    lastObservedPublishResult = null;
+    commentEditor.setPublishStatus(null);
     syncColleagueIsolation();
   }
     const docIcon = '<svg viewBox="0 0 32 36" fill="none"><path d="M5 1h17l8 8v24a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M10 12h13M10 18h13M10 24h8" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -2153,6 +2303,7 @@ export function startBaselineRuntime(options = {}) {
   function closeCommentThread() {
     var _a;
     generation++;
+    commentsManager.leaveFloor();
     if (!active) return;
     const id = active.id, parent = active.parent;
     active.pane.remove();
@@ -2173,49 +2324,95 @@ export function startBaselineRuntime(options = {}) {
       return;
     }
     updateExpanded(active.id);
-    const sig = JSON.stringify([data, active.loading, active.error]);
+    const subPg = data.subPagination || commentsManager.getSubPaginationState(active.id);
+    const countLabel = data.subPaginationLabel || formatPaginationLabel(subPg, { unit: "条回复" });
+    const isLoading = subPg.status === "loading";
+    const isError = subPg.status === "error" || subPg.status === "timeout";
+    const statusText = isLoading
+      ? "正在加载这一楼的回复…"
+      : subPg.status === "timeout"
+        ? "回复加载超时，已保留已加载内容，请重试"
+        : subPg.status === "error"
+          ? `回复加载失败${subPg.errorReason ? `（${subPg.errorReason}）` : ""}，已保留已加载内容，请重试`
+          : subPg.status === "done"
+            ? data.replies.length
+              ? "已加载全部回复"
+              : "这一楼暂无回复"
+            : !data.replies.length
+              ? "这一楼暂无已加载的回复"
+              : "";
+    const sig = JSON.stringify([data, subPg, statusText]);
     if (sig === active.signature) return;
     active.signature = sig;
     const { pane, render } = active, body = pane.querySelector(".im-comment-thread-scroll"), top = body.scrollTop;
-    const root = { ...data, replies: [], replyCount: "", replyRef: null };
-    body.innerHTML = `<div class="im-comment-thread-root">${render(root, true)}<div class="im-comment-thread-count">${ICONS.msg} ${escapeHtml(data.replyCount)}${data.replyCountKnown === false ? "+" : ""} 条回复</div></div>
+    pane.dataset.floorKey = active.id;
+    pane.dataset.paginationLevel = "sub";
+    pane.dataset.paginationStatus = subPg.status;
+    pane.dataset.loadedCount = String(subPg.loadedCount);
+    pane.dataset.knownTotal = subPg.knownTotal === null ? "" : String(subPg.knownTotal);
+    pane.dataset.hasMore = subPg.hasMore === null ? "unknown" : String(subPg.hasMore);
+    pane.dataset.actionCount = String(subPg.actionCount);
+    pane.dataset.retryCount = String(subPg.retryCount);
+    const root = { ...data, replies: [], showRepliesLink: false, replyCount: "", replyRef: null };
+    let moreBtnHtml = "";
+    if (isLoading) {
+      moreBtnHtml = '<button class="im-comment-thread-more" type="button" data-comment-action="load-more-sub" disabled>加载中…</button>';
+    } else if (isError) {
+      moreBtnHtml = '<button class="im-comment-thread-more im-retry-btn" type="button" data-comment-action="retry-sub">重试加载回复</button>';
+    } else if (subPg.hasMore === true) {
+      moreBtnHtml = '<button class="im-comment-thread-more" type="button" data-comment-action="load-more-sub">加载更多回复</button>';
+    }
+    body.innerHTML = `<div class="im-comment-thread-root">${render(root, true)}<div class="im-comment-thread-count">${ICONS.msg} <span>${escapeHtml(countLabel)}</span></div></div>
     <div class="im-comment-thread-replies">${data.replies.map((reply) => render(reply, true)).join("")}</div>
-    <div class="im-comment-thread-status" role="status">${active.loading ? "正在加载这一楼的回复…" : escapeHtml(active.error || (!data.replies.length ? "这一楼暂无已加载的回复" : ""))}</div>
-    ${data.hasMore || active.error ? `<button class="im-comment-thread-more" type="button" ${active.loading ? "disabled" : ""}>${active.loading ? "加载中…" : active.error ? "重试" : "加载更多回复"}</button>` : ""}`;
+    <div class="im-comment-thread-status" role="status">${escapeHtml(statusText)}</div>
+    ${moreBtnHtml}`;
     body.scrollTop = top;
   }
-  async function load() {
-    if (!active || active.loading) return;
+  async function loadSubFloor({ isRetry = false } = {}) {
+    if (!active) return;
     const selected = active, token = generation;
-    selected.loading = true;
-    selected.error = "";
+    const curPg = commentsManager.getSubPaginationState(selected.id);
+    if (curPg.status === "loading") return;
+    const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+    const tokens = commentsManager.getTokens();
+    const task = isRetry
+      ? commentsManager.retrySub(selected.id, { bindToFloorToken: true })
+      : commentsManager.loadMoreSub(selected.id, { bindToFloorToken: true });
     syncCommentThread();
-    try {
-      await loadCommentReplies(selected.id);
-    } catch (error) {
-      if (active === selected && generation === token) selected.error = error.message;
-    } finally {
-      if (active === selected && generation === token) {
-        selected.loading = false;
-        syncCommentThread();
-      }
+    const res = await task;
+    if (
+      (lifecycle && !lifecycle.isGenerationActive(reqGen)) ||
+      active !== selected ||
+      generation !== token ||
+      !commentsManager.isTokenCurrent(tokens) ||
+      (res && res.stale)
+    ) {
+      return;
+    }
+    syncCommentThread();
+    const vid = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) || "";
+    if (vid && lastThreadDetail.detail) {
+      const refreshed = commentsManager.getComments(vid).map((r) => toUiComment(r, { includeSubSummary: true }));
+      applyCommentBatch(vid, refreshed);
     }
   }
   function openCommentThread(parent, id, render, onMessageClick) {
-    var _a;
     if (!parent || !getCommentThread(id)) return;
     if ((active == null ? void 0 : active.id) === id) {
       active.pane.querySelector(".im-comment-thread-close").focus();
       return;
     }
     closeCommentThread();
+    commentsManager.setActiveFloor(id);
     const pane = document.createElement("aside");
     pane.className = "im-comment-thread";
+    pane.dataset.floorKey = id;
+    pane.dataset.paginationLevel = "sub";
     pane.setAttribute("aria-label", "评论详情页");
     pane.innerHTML = '<header><span>详情页</span><button type="button" class="im-comment-thread-close" aria-label="关闭回复详情">×</button></header><div class="im-comment-thread-scroll"></div>';
     parent.classList.add("has-comment-thread");
     parent.append(pane);
-    active = { id, pane, parent, render, loading: false, error: "", signature: "" };
+    active = { id, pane, parent, render, signature: "" };
     pane.querySelector(".im-comment-thread-close").onclick = closeCommentThread;
     pane.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -2225,15 +2422,27 @@ export function startBaselineRuntime(options = {}) {
       }
     });
     pane.addEventListener("click", (e) => {
-      if (e.target.closest(".im-comment-thread-more")) {
-        load();
+      const moreBtn = e.target.closest(".im-comment-thread-more");
+      if (moreBtn) {
+        loadSubFloor({ isRetry: moreBtn.dataset.commentAction === "retry-sub" });
         return;
       }
       if (!e.target.closest(".im-comment-thread-close")) onMessageClick(e);
     });
     syncCommentThread();
     pane.querySelector(".im-comment-thread-close").focus({ preventScroll: true });
-    if ((_a = getCommentThread(id)) == null ? void 0 : _a.hasMore) load();
+    const threadInfo = commentsManager.getThread(id);
+    const subCtrl = (threadInfo == null ? void 0 : threadInfo.root?.threadContainer)
+      ? findSubPaginationControl(threadInfo.root.threadContainer, { deepQueryAll: deepAll })
+      : null;
+    const isInitialViewMore = Boolean(
+      subCtrl &&
+        subCtrl.closest?.("#view-more, .view-more") &&
+        !subCtrl.hasAttribute?.("data-load-more-sub")
+    );
+    if (isInitialViewMore && threadInfo?.pagination?.hasMore && threadInfo.pagination.status === "idle") {
+      loadSubFloor({ isRetry: false });
+    }
   }
   const seen = /* @__PURE__ */ new Set();
   const feedEngine = createFeedSyncEngine({
@@ -2754,22 +2963,29 @@ export function startBaselineRuntime(options = {}) {
     return t.length > 64 ? [...t].slice(0, 64).join("") + "…" : t;
   }
   function photosOf(t) {
-    return (t.photos || []).filter((src) => !(t.video && (src === t.video.poster || /video_thumb|amplify_video/.test(src)))).slice(0, 4);
+    const filtered = (t.photos || []).filter((src) => !(t.video && (src === t.video.poster || /video_thumb|amplify_video/.test(src))));
+    return t.isComment ? filtered : filtered.slice(0, 4);
   }
   function msgHtml(t, forceReal) {
     const side = t.mine ? "me" : "other";
     const ava = personAvatarHtml("im-msg-avatar", t.name, t.avatar, t.id || t.handle, !!forceReal);
     const ps = photosOf(t);
     const as = t.alts || [];
-    const photos = ps.length ? `<div class="im-msg-photos im-photos-${ps.length}">${ps.map((src, i) => `<div class="im-photo">${as[i] ? '<span class="im-alt-badge">ALT</span>' : ""}<img src="${escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
+    const photos = ps.length ? `<div class="im-msg-photos im-photos-${Math.min(4, ps.length)}">${ps.map((src, i) => `<div class="im-photo">${as[i] ? '<span class="im-alt-badge">ALT</span>' : ""}<img src="${escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
     const quote = t.quote ? quoteHtml(t.quote) : "";
-    const replyQuote = t.isComment && t.replyRef ? `<div class="im-comment-quote">回复 ${escapeHtml(t.replyRef.name)}${t.replyRef.snippet ? "：" + escapeHtml(t.replyRef.snippet) : ""}</div>` : t.replyRef ? `<div class="im-reply-quote" role="link" tabindex="0" data-href="${escapeHtml(t.replyRef.href || "")}" data-handle="@${escapeHtml(t.replyRef.handle || "")}">
+    const replyQuote = t.isComment && t.historicalQuote
+      ? `<div class="im-comment-quote" data-historical-quote="1">${escapeHtml(t.historicalQuote.quoteText || `回复 @${t.historicalQuote.targetName}`)}</div>`
+      : t.isComment && t.replyRef
+        ? `<div class="im-comment-quote" data-historical-quote="1">回复 ${escapeHtml(t.replyRef.name)}${t.replyRef.snippet ? "：" + escapeHtml(t.replyRef.snippet) : ""}</div>`
+        : t.replyRef
+          ? `<div class="im-reply-quote" role="link" tabindex="0" data-href="${escapeHtml(t.replyRef.href || "")}" data-handle="@${escapeHtml(t.replyRef.handle || "")}">
         <span class="im-reply-quote-tag">回复</span>
         <span class="im-reply-quote-main">
           <span class="im-quote-name">@${escapeHtml(t.replyRef.handle || "")}</span>
           <span class="im-quote-body">${escapeHtml(t.replyRef.snippet || "")}</span>
         </span>
-      </div>` : "";
+      </div>`
+          : "";
     const long = t.isNote || (t.text || "").length > 240;
     const body = `<div class="im-tw-body${long ? " im-longtext" : ""}"${long ? ' title="点击展开全部"' : ""}>${t.html ? t.html : escapeHtml(t.text || "").replace(/\n/g, "<br>")}</div>`;
     const extras = extrasHtml(t);
@@ -2791,14 +3007,18 @@ export function startBaselineRuntime(options = {}) {
     const bubbleTitle = statsSummary ? ` title="${escapeHtml(statsSummary)}"` : long ? ' title="点击展开全部"' : "";
     const followTag = t.canFollow && !t.mine && handle ? `<button type="button" class="im-msg-follow${t.isFollowing ? " on" : ""}" data-id="${escapeHtml(t.id)}" data-handle="${escapeHtml(handle)}" title="${t.isFollowing ? "已关注" : "关注"} @${escapeHtml(handle)}">${t.isFollowing ? "已关注" : "+ 关注"}</button>` : "";
     const fieldSig = computeFeedFieldSig(t);
-    return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}" data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-source="${escapeHtml(t.sourceLabel || "")}" data-card-state="live" data-field-sig="${escapeHtml(fieldSig)}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
+    const commentAttrs = t.isComment
+      ? ` data-comment-key="${escapeHtml(t.commentKey || t.id)}" data-rpid="${escapeHtml(t.rpid || "")}" data-identity-confidence="${escapeHtml(t.identityConfidence || "")}" data-recycled="${t.recycled ? "1" : "0"}"${(t.emojis || []).length ? ` data-emojis="${escapeHtml(t.emojis.join(","))}"` : ""}`
+      : "";
+    const repliesLinkText = t.subPaginationLabel || `${t.replyCount}${t.replyCountKnown === false ? "+" : ""} 条回复`;
+    return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}"${commentAttrs} data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-source="${escapeHtml(t.sourceLabel || "")}" data-card-state="live" data-field-sig="${escapeHtml(fieldSig)}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
     ${ava}
     <div class="im-msg-content">
       <span class="im-msg-head">
         <span class="im-msg-name" title="@${escapeHtml(handle)}" style="cursor:pointer">${escapeHtml(t.name)}${nameMark}</span>${followTag}${forceReal ? "" : metaHtml}
       </span>
       <div class="im-msg-bubble"${bubbleTitle}>${context}${livetag}${replyQuote}${quote}${body}${extras}${photos}</div>
-      ${t.isComment && Number(t.replyCount) > 0 ? `<button type="button" class="im-comment-replies-link" data-comment-id="${escapeHtml(t.id)}" aria-expanded="false">${ICONS.msg}<span>${escapeHtml(t.replyCount)}${t.replyCountKnown === false ? "+" : ""} 条回复</span></button>` : ""}
+      ${t.isComment && t.showRepliesLink ? `<button type="button" class="im-comment-replies-link" data-comment-id="${escapeHtml(t.id)}" aria-expanded="false">${ICONS.msg}<span>${escapeHtml(repliesLinkText)}</span></button>` : ""}
       ${forceReal ? metaHtml : ""}
       ${t.isComment ? `<button type="button" class="im-inline-reply" data-action="native-reply" title="回复 ${escapeHtml(t.name)}">回复</button>` : ""}
       <div class="im-msg-tools">
@@ -2945,17 +3165,28 @@ export function startBaselineRuntime(options = {}) {
   }
   let detailRenderedHref = "";
   let lastThreadDetail = null;
+  function computeCommentBatchSig(list, pg) {
+    return JSON.stringify([
+      pg || null,
+      (list || []).map((t) => [t.id, t.text, t.avatar, t.time, t.subPaginationLabel, t.hasMore, t.recycled, t.photos, t.emojis, t.historicalQuote, t.replies])
+    ]);
+  }
   function applyCommentBatch(noteId, replies) {
     var _a, _b;
     if (!(replies == null ? void 0 : replies.length)) return 0;
+    if (!commentsManager.isTokenCurrent({ videoId: noteId })) return 0;
     const detail = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) === noteId ? lastThreadDetail.detail : { pin: ((_a = lastThreadDetail == null ? void 0 : lastThreadDetail.detail) == null ? void 0 : _a.pin) || null, replies: [] };
     if (!detail.pin && ((_b = lastThreadDetail == null ? void 0 : lastThreadDetail.detail) == null ? void 0 : _b.pin)) detail.pin = lastThreadDetail.detail.pin;
     const prevList = detail.replies || [];
-    const signature2 = (list) => JSON.stringify(list.map((t) => [t.id, t.text, t.avatar, t.time, t.replyCount, t.hasMore, t.replies]));
-    if (signature2(replies) === signature2(prevList)) {
+    const mainPg = commentsManager.getRootPaginationState(noteId);
+    const prevSig = detail._renderSig || computeCommentBatchSig(prevList, mainPg);
+    const nextSig = computeCommentBatchSig(replies, mainPg);
+    if (nextSig === prevSig && prevList.length === replies.length) {
+      detail._renderSig = nextSig;
       syncCommentThread();
       return prevList.length;
     }
+    detail._renderSig = nextSig;
     detail.replies = replies;
     lastThreadDetail = { id: noteId, detail };
     renderDetailThread(detail);
@@ -2963,11 +3194,12 @@ export function startBaselineRuntime(options = {}) {
   }
   async function fillCommentsLater(noteId, el, loadedHref) {
     const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+    const tokens = commentsManager.getTokens();
     for (let i = 0; i < 15; i++) {
       await new Promise((r) => (activeSessionScope ? activeSessionScope.setTimeout(r, 260) : setTimeout(r, 260)));
       if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+      if (!commentsManager.isTokenCurrent({ ...tokens, videoId: noteId })) return;
       if (detailView !== el || !el.classList.contains("is-open") || !(detailRenderedHref == null ? void 0 : detailRenderedHref.includes(noteId))) return;
-      if (i === 1) expandCommentSoft();
       const replies = collectNoteComments(noteId);
       if (replies.length) {
         applyCommentBatch(noteId, replies);
@@ -2976,42 +3208,15 @@ export function startBaselineRuntime(options = {}) {
       }
     }
     if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+    if (!commentsManager.isTokenCurrent({ ...tokens, videoId: noteId })) return;
     if ((lastThreadDetail == null ? void 0 : lastThreadDetail.id) === noteId) {
       lastThreadDetail.detail.commentsPending = false;
       if (!(lastThreadDetail.detail.replies || []).length) renderDetailThread(lastThreadDetail.detail);
     }
   }
-  function expandCommentSoft() {
-    const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
-    loadMoreComments(lastThreadDetail == null ? void 0 : lastThreadDetail.id).then((replies) => {
-      if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
-      if (lastThreadDetail == null ? void 0 : lastThreadDetail.id) applyCommentBatch(lastThreadDetail.id, replies);
-    }).catch(() => {
-    });
-  }
   let commentPaging = false;
-  async function pageMoreComments() {
-    const noteId = lastThreadDetail == null ? void 0 : lastThreadDetail.id;
-    if (!noteId || commentPaging) return;
-    commentPaging = true;
-    if (lastThreadDetail.detail) {
-      lastThreadDetail.detail.commentsPaging = true;
-      const hint2 = detailView == null ? void 0 : detailView.querySelector(".im-detail-loadmore");
-      if (hint2) hint2.textContent = "正在加载更多评论…";
-    }
-    try {
-      const replies = await loadMoreComments(noteId);
-      applyCommentBatch(noteId, replies);
-    } catch {
-    }
-    if (lastThreadDetail == null ? void 0 : lastThreadDetail.detail) lastThreadDetail.detail.commentsPaging = false;
-    const hint = detailView == null ? void 0 : detailView.querySelector(".im-detail-loadmore");
-    if (hint) hint.textContent = "";
-    commentPaging = false;
-  }
-  function onDetailBodyScroll(e) {
+  function onDetailBodyScroll() {
     hideQuoteFloat();
-    if (nearBottom(e.currentTarget)) pageMoreComments();
   }
   function renderDetailThread(detail) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i;
@@ -3050,34 +3255,41 @@ export function startBaselineRuntime(options = {}) {
     let prevT = null;
     let threadRun = 0;
     for (const t of detail.replies || []) {
-      const target = t.replyTo || t.repliedTo;
-      if (target) {
-        const ref = ownerLast.get(target);
-        t.replyRef = {
-          handle: target,
-          href: (ref == null ? void 0 : ref.href) || "",
-          snippet: ((_g = t.replyRef) == null ? void 0 : _g.snippet) || (ref == null ? void 0 : ref.snippet) || ""
-        };
+      if (!t.isComment) {
+        const target = t.replyTo || t.repliedTo;
+        if (target) {
+          const ref = ownerLast.get(target);
+          t.replyRef = {
+            handle: target,
+            href: (ref == null ? void 0 : ref.href) || "",
+            snippet: ((_g = t.replyRef) == null ? void 0 : _g.snippet) || (ref == null ? void 0 : ref.snippet) || ""
+          };
+        }
+        const last = ownerLast.get(t.handle || "");
+        ownerLast.set(t.handle || "", { href: t.href || "", snippet: (last == null ? void 0 : last.snippet) || snip(t.text || "") });
+        t.threadIdx = 0;
+        if (prevT && t.handle && t.handle === prevT.handle) {
+          const d0 = prevT.datetime ? new Date(prevT.datetime).getTime() : 0;
+          const d1 = t.datetime ? new Date(t.datetime).getTime() : 0;
+          if (d0 && d1 && d1 >= d0 && d1 - d0 < 9e4) threadRun += 1;
+          else threadRun = 0;
+        } else {
+          threadRun = 0;
+        }
+        if (threadRun > 0) t.threadIdx = threadRun + 1;
       }
-      const last = ownerLast.get(t.handle || "");
-      ownerLast.set(t.handle || "", { href: t.href || "", snippet: (last == null ? void 0 : last.snippet) || snip(t.text || "") });
-      t.threadIdx = 0;
-      if (prevT && t.handle && t.handle === prevT.handle) {
-        const d0 = prevT.datetime ? new Date(prevT.datetime).getTime() : 0;
-        const d1 = t.datetime ? new Date(t.datetime).getTime() : 0;
-        if (d0 && d1 && d1 >= d0 && d1 - d0 < 9e4) threadRun += 1;
-        else threadRun = 0;
-      } else {
-        threadRun = 0;
-      }
-      if (threadRun > 0) t.threadIdx = threadRun + 1;
       html += msgHtml(t, true);
       prevT = t;
     }
+    const mainPg = commentsManager.getRootPaginationState((pt == null ? void 0 : pt.id) || undefined);
+    detail._renderSig = computeCommentBatchSig(detail.replies || [], mainPg);
     if (!(detail.replies || []).length) {
-      html += detail.commentsPending ? `<div class="im-detail-loading">正在加载评论区…</div>` : `<div class="im-chat-empty"><p>尚未读取到原站评论，可下滑加载或切回原版查看</p></div>`;
+      html += detail.commentsPending ? `<div class="im-detail-loading">正在加载评论区…</div>` : `<div class="im-chat-empty"><p>尚未读取到原站评论，可点击加载更多或切回原版查看</p></div>`;
+      if (mainPg.status !== "idle" || mainPg.hasMore === true || mainPg.knownTotal !== null) {
+        html += renderRootPaginationHtml(mainPg);
+      }
     } else {
-      html += `<div class="im-detail-loadmore">${detail.commentsPaging ? "正在加载更多评论…" : ""}</div>`;
+      html += renderRootPaginationHtml(mainPg);
     }
     const keepTop = dbody.dataset.pinId && pt && dbody.dataset.pinId === pt.id ? dbody.scrollTop : 0;
     dbody.dataset.sig = pt ? pt.id : html;
@@ -3187,7 +3399,12 @@ export function startBaselineRuntime(options = {}) {
     dbody.innerHTML = (pt ? threadPinHtml(pt) : `<div class="im-chat-empty"><p>正在加载视频…</p></div>`) + `<div class="im-detail-loading">正在加载评论区…</div>`;
     if (statusId) {
       const loadedHref = detailRenderedHref;
+      const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+      syncCommentsVideoScope({ preserveCache: true });
+      const reqTokens = commentsManager.getTokens();
       const failView = (what) => {
+        if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+        if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: statusId })) return;
         console.warn(`[xhs-im:detail] 加载失败(${what}) id=${statusId}`);
         const loading = dbody.querySelector(".im-detail-loading");
         if (loading) {
@@ -3198,6 +3415,8 @@ export function startBaselineRuntime(options = {}) {
         <a class="im-native-open" href="${escapeHtml(target.targetUrl)}" target="_blank" rel="noopener">在B 站打开</a></div>`;
       };
       fetchTweetDetail(statusId).then((detail) => {
+        if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+        if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: statusId })) return;
         if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
         if (detail) {
           try {
@@ -3446,6 +3665,18 @@ export function startBaselineRuntime(options = {}) {
   }
   function onMsgClick(e) {
     var _a;
+    const commentAction = e.target.closest("[data-comment-action]");
+    if (commentAction) {
+      e.preventDefault();
+      e.stopPropagation();
+      const act = commentAction.dataset.commentAction;
+      if (act === "load-more-root") {
+        requestLoadMoreRoot({ isRetry: false });
+      } else if (act === "retry-root") {
+        requestLoadMoreRoot({ isRetry: true });
+      }
+      return;
+    }
     const nativeReply = e.target.closest('[data-action="native-reply"]');
     if (nativeReply) {
       e.preventDefault();
@@ -3790,17 +4021,21 @@ export function startBaselineRuntime(options = {}) {
     (_b = el.querySelector(".im-detail-expand")) == null ? void 0 : _b.addEventListener("click", async (e) => {
       e.stopPropagation();
       const btn = e.currentTarget;
+      if (btn.disabled) return;
       btn.disabled = true;
-      btn.title = "展开中…";
-      const n = await expandAllComments();
-      const replies = collectNoteComments(lastThreadDetail == null ? void 0 : lastThreadDetail.id);
-      if (lastThreadDetail == null ? void 0 : lastThreadDetail.detail) {
-        lastThreadDetail.detail.replies = replies;
-        renderDetailThread(lastThreadDetail.detail);
+      btn.title = "加载更多评论中…";
+      try {
+        const res = await expandAllComments();
+        if (res && !res.stale) {
+          if (res.addedCount > 0) toast(`已加载新增 ${res.addedCount} 条评论`);
+          else if (res.done) toast("已加载全部评论");
+          else if (res.timedOut) toast("评论加载超时，已保留已加载内容，请重试");
+          else if (!res.ok && !res.inFlight) toast("评论加载失败，已保留已加载内容，请重试");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.title = "加载更多原站评论";
       }
-      toast(n ? `已展开 ${n} 处折叠评论` : replies.length ? "没有更多折叠评论" : "暂无评论");
-      btn.disabled = false;
-      btn.title = "加载更多原站评论";
     });
     (_c = el.querySelector(".im-detail-export")) == null ? void 0 : _c.addEventListener("click", (e) => {
       var _a2, _b2;
@@ -3890,13 +4125,17 @@ export function startBaselineRuntime(options = {}) {
       if (pt) (_a = dbody.querySelector(".im-thread-pin")) == null ? void 0 : _a.setAttribute("data-pin-id", status.id);
       const loadedHref = detailRenderedHref;
       const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+      syncCommentsVideoScope({ preserveCache: true });
+      const reqTokens = commentsManager.getTokens();
       fetchTweetDetail(status.id).then((detail) => {
         if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+        if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: status.id })) return;
         if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
         if (detail) {
           try {
             lastThreadDetail = { id: String(status.id), detail };
             renderDetailThread(detail);
+            if (!(detail.replies || []).length) fillCommentsLater(status.id, el, loadedHref);
           } catch (err) {
             console.error("[xhs-im:detail] 兜底渲染评论抛异常:", err);
             dbody.innerHTML = `<div class="im-chat-empty"><p>该视频渲染失败</p>
@@ -4198,12 +4437,15 @@ export function startBaselineRuntime(options = {}) {
       const unread = FAKE_UNREAD[i];
       if (filterUnread && !unread) continue;
       const id = "fake:" + i;
+      const summary = virtualChatStore.getSummary(id);
+      const previewText = summary.lastMessage ? `我：${summary.lastText}` : prev;
+      const timeText = summary.lastMessage ? (summary.lastTime || FAKE_TIMES[i]) : FAKE_TIMES[i];
       out.push(convRow({
         id,
         href: "#",
         name: isMaskTitle() ? disguiseTitle("fake:" + i) : nm,
-        preview: prev,
-        time: FAKE_TIMES[i],
+        preview: previewText,
+        time: timeText,
         unread,
         avatar: "",
         active: id === active2
@@ -4568,7 +4810,7 @@ export function startBaselineRuntime(options = {}) {
     }
     if (window.top !== window.self) return;
     const version = USERSCRIPT_METADATA.version;
-    console.info(`[dingbili] v${version} (P1-05 player/account/editor) loaded, skin=${currentSkinId()}`);
+    console.info(`[dingbili] v${version} (P1-06 comments/virtual-chat) loaded, skin=${currentSkinId()}`);
 
     function injectStyle() {
       let style = document.getElementById(STYLE_ID);
@@ -4630,6 +4872,14 @@ export function startBaselineRuntime(options = {}) {
       });
 
       sessionScope.addListener(document, "bilishu-colleague-change", syncListFromFeed);
+
+      const unsubVchatSync = virtualChatStore.subscribeStorageSync(window, (detail) => {
+        if (active$1 && active$1.pane.isConnected && (!detail.chatId || detail.chatId === active$1.id)) {
+          active$1.render == null ? void 0 : active$1.render();
+        }
+        syncListFromFeed();
+      });
+      sessionScope.onDispose(() => unsubVchatSync());
 
       if (typeof window !== "undefined" && window.matchMedia) {
         try {
@@ -4727,6 +4977,10 @@ export function startBaselineRuntime(options = {}) {
           closeImVideoModal();
           seen.clear();
           feedEngine.reset();
+          lastThreadDetail = null;
+          lastObservedPublishResult = null;
+          const nextVid = (statusInfo() == null ? void 0 : statusInfo().id) || "";
+          commentsManager.setActiveVideo(nextVid, { editorController: commentEditor, preserveCache: false });
         }
       }
       ensureShell();
@@ -4763,6 +5017,7 @@ export function startBaselineRuntime(options = {}) {
         renderActiveShell(sessionScope);
       },
       onUnmountSession() {
+        commentsManager.resetSession({ editorController: commentEditor, clearCache: true, releaseEditor: false });
         removeShell();
         clearPending();
         clearBatchFallbackTimer();
@@ -4777,9 +5032,8 @@ export function startBaselineRuntime(options = {}) {
         bodyWaitScheduled = false;
         detailRenderedHref = "";
         lastThreadDetail = null;
+        lastObservedPublishResult = null;
         commentPaging = false;
-        scope = "";
-        scopeHost = null;
         _feedSyncTimer = 0;
         quoteFloatHide = 0;
         activeSessionScope = null;
@@ -4822,6 +5076,31 @@ export function startBaselineRuntime(options = {}) {
         editor: commentEditor.getState(),
         account: readNativeAccountState(document),
       }),
+      configurable: true,
+    });
+
+    Object.defineProperty(window, "__dingbiliP106State", {
+      value: () => {
+        const commentsState = commentsManager.getState();
+        const editorState = commentEditor.getState();
+        const vchatDiag = virtualChatStore.getDiagnostics();
+        return {
+          version: USERSCRIPT_METADATA.version,
+          comments: {
+            ...commentsState,
+            lastPublishResult: lastObservedPublishResult || commentsState.lastPublishResult || null,
+            publicWriteCount,
+          },
+          editor: editorState,
+          virtualChat: {
+            ...vchatDiag,
+            activeChatId: activeColleagueId(),
+            localSendCount,
+            publicWriteTriggeredByLocalChat: 0,
+            lastLocalSendResult,
+          },
+        };
+      },
       configurable: true,
     });
 
