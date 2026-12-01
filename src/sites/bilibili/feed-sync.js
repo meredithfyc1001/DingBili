@@ -1,8 +1,10 @@
 export const SHELL_IGNORE_SELECTOR =
   '.im-chat-panel,.im-list-panel,.im-rail,.im-strip,.im-titlebar,.xim-skin-menu,.im-search-view,.im-create-menu,.im-img-modal,.im-video-modal,.im-colleague-view';
 
-const HEADER_SELECTOR = '#biliMainHeader, .bili-header, .header-avatar-wrap, .header-entry-mini';
-const DETAIL_SELECTOR = '#viewbox_report, h1.video-title, .up-info-container, .video-toolbar-left, bili-comments';
+const HEADER_SELECTOR =
+  '#biliMainHeader, .bili-header, .header-avatar-wrap, .header-entry-mini, .header-login-entry, .go-login-btn, .login-btn';
+const DETAIL_SELECTOR =
+  '#viewbox_report, h1.video-title, .up-info-container, .video-toolbar-left, #bilibili-player, #player-origin, #comment-origin, bili-comments, .video-pod__list, #multi_page';
 
 /**
  * Stable signature of rendered feed fields used to detect renames, late metadata, and URL param updates.
@@ -155,6 +157,18 @@ export function createFeedSyncEngine({
             }
           }
 
+          if (
+            n.matches?.(DETAIL_SELECTOR) ||
+            (n.childElementCount > 0 && n.querySelector?.(DETAIL_SELECTOR))
+          ) {
+            hasDetailDirty = true;
+          }
+          if (
+            n.matches?.(HEADER_SELECTOR) ||
+            (n.childElementCount > 0 && n.querySelector?.(HEADER_SELECTOR))
+          ) {
+            hasHeaderDirty = true;
+          }
           if (routeKind === 'channel' && seasonSelector) {
             if (
               n.matches?.(seasonSelector) ||

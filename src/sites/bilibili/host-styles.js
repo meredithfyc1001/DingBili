@@ -595,7 +595,7 @@ opacity: .01 !important; pointer-events: none !important; z-index: 0 !important;
 }
 html.im-theme body { min-width: 0 !important; }
 html.im-theme .im-video.is-playing {
-width: 100%; max-width: none; max-height: none; aspect-ratio: 16 / 9;
+width: 100%; max-width: none; max-height: none; min-height: 240px; aspect-ratio: 16 / 9;
 background: #000;
 }
 html.im-theme .im-thread-pin > .im-video { margin-top: 12px; }
@@ -606,7 +606,24 @@ html.im-theme .im-video.is-playing .bpx-player-primary-area {
 width: 100% !important; height: 100% !important; min-height: 0 !important;
 }
 html.im-theme .im-video.is-playing #bilibili-player { opacity: 1 !important; pointer-events: auto !important; }
-html.im-theme .im-video.is-playing .bpx-player-video-wrap video { width: 100%; height: 100%; }
+html.im-theme .im-video.is-playing #bilibili-player video,
+html.im-theme .im-video.is-playing .bpx-player-video-wrap video { width: 100%; height: 100%; object-fit: contain; }
+html.im-theme .im-video.is-playing:has(.bpx-player-container[data-screen="full"]),
+html.im-theme .im-video.is-playing:has(.bpx-player-container[data-screen="web"]),
+html.im-theme .im-video.is-playing:has(#bilibili-player:fullscreen) {
+overflow: visible !important;
+}
+html.im-theme #bilibili-player:fullscreen,
+html.im-theme .bpx-player-container[data-screen="full"],
+html.im-theme .bpx-player-container[data-screen="web"] {
+position: fixed !important;
+inset: 0 !important;
+width: 100vw !important;
+height: 100vh !important;
+max-width: none !important;
+max-height: none !important;
+z-index: 2147483647 !important;
+}
 html.im-theme .im-thread-pin .im-video.is-playing { min-width: 0; }
 html.im-theme .im-thread-pin .im-thread-pin-act { flex-shrink: 0; }
 html.im-theme .im-thread-pin-actions { flex-wrap: wrap; }

@@ -1,3 +1,4 @@
+import { openNativeAccountEntry, readNativeAccountState } from './account-entry.js';
 import { createActionResult, normalizeSiteCapabilities } from '../../core/contracts.js';
 import { CARD, CHANNELS, PINNED } from './config.js';
 import { getBilibiliHostCss } from './host-styles.js';
@@ -163,7 +164,9 @@ export function createBilibiliSiteAdapter({
       like: Boolean(doc?.querySelector?.('.video-like')),
       bookmark: Boolean(doc?.querySelector?.('.video-fav')),
       follow: Boolean(doc?.querySelector?.('.follow-btn, .bili-follow-btn')),
-      account: Boolean(doc?.querySelector?.('.header-avatar-wrap, .header-entry-mini')),
+      account: Boolean(
+        doc?.querySelector?.('.header-avatar-wrap, .header-entry-mini, .header-login-entry, .go-login-btn, .login-btn'),
+      ),
       nativeFallback: true,
     });
   }
@@ -221,12 +224,13 @@ export function createBilibiliSiteAdapter({
 
   function readSnapshot(route = resolveRoute(win?.location || 'https://www.bilibili.com/')) {
     revision += 1;
-    const accountEl = doc?.querySelector?.('.header-avatar-wrap[href], .header-entry-mini a[href*="space.bilibili.com"]');
+    const accountState = readNativeAccountState(doc);
     const account = {
-      name: text(doc, '.header-avatar-wrap .nickname, .header-entry-mini .nickname') || '未登录',
-      avatar: safeImage(doc?.querySelector?.('.header-avatar-wrap img')?.src || ''),
-      profileUrl: accountEl?.href || '',
-      signedIn: Boolean(accountEl),
+      name: accountState.displayName,
+      avatar: accountState.avatarSrc,
+      profileUrl: accountState.profileUrl,
+      signedIn: accountState.signedIn,
+      targetType: accountState.targetType,
     };
 
     const conversations = PINNED.map((p) => ({
@@ -399,10 +403,15 @@ export function createBilibiliSiteAdapter({
     if (intent.type === 'bookmark') return clickNative('.video-fav', 'native-bookmark-unavailable');
     if (intent.type === 'follow') return clickNative('.follow-btn, .bili-follow-btn', 'native-follow-unavailable');
     if (intent.type === 'openAccount') {
-      const acc = doc?.querySelector?.('.header-avatar-wrap[href], .header-entry-mini a[href*="space.bilibili.com"]');
-      if (acc?.href) return navigateTo(acc.href);
-      onNativeMode?.();
-      return createActionResult('nativeFallback', { reason: 'account-login-required-native' });
+      const outcome = openNativeAccountEntry({
+        doc,
+        navigate: (url) => navigateTo(url).status === 'confirmed',
+        onNativeMode,
+      });
+      if (outcome.targetType === 'native-fallback') {
+        return createActionResult('nativeFallback', { reason: 'account-login-required-native' });
+      }
+      return createActionResult('confirmed', { action: outcome.action, targetType: outcome.targetType, targetUrl: outcome.targetUrl });
     }
     if (intent.type === 'reply' || intent.type === 'cancelReply') {
       return createActionResult('pending', { reason: 'delegated-to-native-editor' });
@@ -428,6 +437,8 @@ export function createBilibiliSiteAdapter({
     const parent = host.parentNode;
     const nextSibling = host.nextSibling;
     const origStyle = host.getAttribute('style');
+    const anchor = doc.createComment ? doc.createComment(`dingbili-anchor:${selector}`) : null;
+    if (anchor && parent) parent.insertBefore(anchor, host);
     slotEl.appendChild(host);
 
     let released = false;
@@ -438,13 +449,26 @@ export function createBilibiliSiteAdapter({
         if (released) return;
         released = true;
         if (getRec() === handle) setRec(null);
+        for (const media of host.querySelectorAll?.('video, audio') || []) {
+          try {
+            if (!media.paused && typeof media.pause === 'function') media.pause();
+          } catch {
+            // ignore
+          }
+        }
         if (origStyle == null) host.removeAttribute('style');
         else host.setAttribute('style', origStyle);
-        if (parent?.isConnected) {
+        const stray = [...(doc.querySelectorAll?.(selector) || [])].some((el) => el !== host);
+        if (stray) {
+          if (host.isConnected) host.remove();
+        } else if (anchor?.isConnected) {
+          anchor.replaceWith(host);
+        } else if (parent?.isConnected) {
           parent.insertBefore(host, nextSibling?.parentNode === parent ? nextSibling : null);
         } else if (host.isConnected) {
           host.remove();
         }
+        if (anchor?.isConnected) anchor.remove();
       },
     };
     setRec(handle);
