@@ -46,7 +46,10 @@ import {
   safeImage,
   extractTweet as extractTweetBase
 } from "./parsers.js";
+import { openNativeAccountEntry, readNativeAccountState } from "../sites/bilibili/account-entry.js";
+import { createNativeCommentEditorController } from "../sites/bilibili/comment-editor.js";
 import { createFeedSyncEngine, SHELL_IGNORE_SELECTOR, computeFeedFieldSig } from "../sites/bilibili/feed-sync.js";
+import { createPlayerBorrowManager } from "../sites/bilibili/player-borrow.js";
 import {
   createSearchActionState,
   DEFAULT_SEARCH_TIMEOUT_MS,
@@ -439,16 +442,17 @@ export function startBaselineRuntime(options = {}) {
       return ((_a = extractTweet(n)) == null ? void 0 : _a.id) === id;
     }) || null;
   }
+  function accountState() {
+    return readNativeAccountState(document);
+  }
   function nativeProfilePath() {
-    var _a;
-    return ((_a = document.querySelector('.header-avatar-wrap[href], .header-entry-mini a[href*="space.bilibili.com"]')) == null ? void 0 : _a.href) || "";
+    return accountState().profileUrl;
   }
   function nativeAvatarSrc() {
-    var _a;
-    return safeImage(((_a = document.querySelector(".header-avatar-wrap img")) == null ? void 0 : _a.src) || "");
+    return accountState().avatarSrc;
   }
   function nativeDisplayName() {
-    return text(document, ".header-avatar-wrap .nickname, .header-entry-mini .nickname") || "我";
+    return accountState().displayName;
   }
   const VIDEO_ORIGIN_KEY = "dingbili-video-origin-v1";
   function saveVideoReturnOrigin(target) {
@@ -525,9 +529,15 @@ export function startBaselineRuntime(options = {}) {
     }
     setViewMode("native");
   }
+  function clickNativeAccount() {
+    return openNativeAccountEntry({
+      doc: document,
+      navigate: navigateX,
+      onNativeMode: () => nativeMode()
+    });
+  }
   function clickNativeLogin() {
-    nativeMode();
-    return true;
+    return clickNativeAccount();
   }
   let batchFallbackTimer = 0;
   function clearBatchFallbackTimer() {
@@ -787,8 +797,10 @@ export function startBaselineRuntime(options = {}) {
   }
   let activeVideoModal = null;
   let parkedVideo = null;
+  const playerBorrow = createPlayerBorrowManager({ doc: document, win: window });
   function restoreParkedVideo() {
     var _a;
+    playerBorrow.release({ pauseMedia: true, reason: "restore-parked-video" });
     if (!parkedVideo) return;
     const { host, parent, next, style } = parkedVideo;
     parkedVideo = null;
@@ -932,11 +944,61 @@ export function startBaselineRuntime(options = {}) {
       return;
     }
     const resolvedId = target.contentId || tweetId;
-    const bili = document.getElementById("bilibili-player");
-    if (bili && resolvedId === ((_a = currentVideo()) == null ? void 0 : _a.id)) {
-      if (container.contains(bili)) return;
-      closeImVideoModal();
-      liftHostInto(container, bili, true, false);
+    if (resolvedId === ((_a = currentVideo()) == null ? void 0 : _a.id)) {
+      const playBtn2 = container.querySelector(".im-video-play");
+      if (activeVideoModal || parkedVideo) closeImVideoModal();
+      playerBorrow.reconcileReplacement();
+      const firstTry = playerBorrow.borrow(container, {
+        targetUrl: target.targetUrl,
+        contentId: resolvedId,
+        autoPlay: true
+      });
+      if (firstTry.ok) {
+        const fbBar = container.parentElement?.querySelector(".im-player-fallback-bar");
+        fbBar?.remove();
+        return;
+      }
+      if (firstTry.reason === "player-host-missing") {
+        const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+        playBtn2?.setAttribute("hidden", "");
+        const lateHost = await playerBorrow.waitForHost({
+          timeoutMs: 2500,
+          sessionScope: activeSessionScope,
+          isActive: () =>
+            container.isConnected &&
+            (!lifecycle || lifecycle.isGenerationActive(reqGen)) &&
+            isSamePlaybackTarget(location.href, target.targetUrl)
+        });
+        if (
+          !container.isConnected ||
+          (lifecycle && !lifecycle.isGenerationActive(reqGen)) ||
+          !isSamePlaybackTarget(location.href, target.targetUrl)
+        ) {
+          return;
+        }
+        if (lateHost) {
+          const retryBorrow = playerBorrow.borrow(container, {
+            targetUrl: target.targetUrl,
+            contentId: resolvedId,
+            autoPlay: true
+          });
+          if (retryBorrow.ok) {
+            const fbBar = container.parentElement?.querySelector(".im-player-fallback-bar");
+            fbBar?.remove();
+            return;
+          }
+        }
+        playBtn2?.removeAttribute("hidden");
+        const hostWrap = container.parentElement;
+        if (hostWrap && !hostWrap.querySelector(".im-player-fallback-bar")) {
+          hostWrap.insertAdjacentHTML(
+            "beforeend",
+            '<div class="im-player-fallback-bar"><span>原站播放器未就绪，可在原版页面播放</span><button type="button" data-act="player-native-fallback">原版播放</button></div>'
+          );
+        }
+        toast("原站播放器尚未就绪，可点击原版播放");
+        return;
+      }
       return;
     }
     if (container.classList.contains("is-playing")) {
@@ -1397,14 +1459,23 @@ export function startBaselineRuntime(options = {}) {
     return ((_a = threads.get(id)) == null ? void 0 : _a.data) || null;
   }
   function nativeReplyAction(id) {
-    var _a;
     harvestCommentThreads();
     for (const record of threads.values()) {
       const host = record.id === id ? record.host : record.replyHosts.get(id);
       if (!(host == null ? void 0 : host.isConnected)) continue;
       const root = host.shadowRoot || host;
       const button = deepAll("button,bili-text-button", root).find((b) => b.textContent.trim() === "回复") || deepAll("#reply", root).find((b) => b.textContent.trim() === "回复");
-      if (button) return { button, container: record.container, name: record.id === id ? record.data.name : ((_a = [...record.children.values()].find((c) => c.id === id)) == null ? void 0 : _a.name) || "" };
+      if (button) {
+        const isRoot = record.id === id;
+        const child = !isRoot ? [...record.children.values()].find((c) => c.id === id) : null;
+        return {
+          button,
+          container: record.container,
+          name: isRoot ? record.data.name : (child == null ? void 0 : child.name) || "",
+          rpid: isRoot ? record.data.rpid || "" : (child == null ? void 0 : child.rpid) || "",
+          snippet: isRoot ? record.data.text || "" : (child == null ? void 0 : child.text) || ""
+        };
+      }
     }
     return null;
   }
@@ -1528,168 +1599,29 @@ export function startBaselineRuntime(options = {}) {
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove("on"), 1400);
   }
-  let mounted = null, replyName = "";
-  const css = {
-    "BILI-COMMENTS": `:host{display:block!important;min-height:72px;--bg1:#fff;--bg2:#f7f8fa;--text1:#1f2329;--text2:#646a73;--brand_blue:#4e6ef2;color:#1f2329;color-scheme:light} #feed,#new,#continuations{display:none!important} #contents{display:none!important} :host([data-bilishu-reply]) #header{display:none!important} :host([data-bilishu-reply]) #contents,:host([data-bilishu-reply]) #feed,:host([data-bilishu-reply]) #new{display:block!important} #feed>:not([data-bilishu-active-reply]),#new>:not([data-bilishu-active-reply]){display:none!important} #reply-commentbox{padding:0!important} #reply-commentbox>bili-comment-box{padding:0!important}`,
-    "BILI-COMMENT-THREAD-RENDERER": `bili-comment-renderer,bili-comment-replies-renderer,#replies,#div{display:none!important}#reply-container{display:block!important;padding:0!important}bili-comment-box{padding:0!important}`,
-    "BILI-COMMENTS-HEADER-RENDERER": `#navbar{display:none!important}.bili-comments-bottom-fixed-wrapper{position:static!important;inset:auto!important;width:100%!important;z-index:auto!important}.bili-comments-bottom-fixed-wrapper>div{padding:0!important;border:0!important}#commentbox{height:auto!important;min-height:0!important}`,
-    "BILI-COMMENT-BOX": `
-    :host{width:100%;--bili-comment-box-display:flex;color:#1f2329;color-scheme:light}
-    #user-avatar{display:none!important}
-    #comment-area{position:relative;display:flex!important;align-items:center;flex-wrap:wrap;gap:0 16px;box-sizing:border-box;width:100%!important;min-width:0!important;border:1px solid #bfc1c7!important;border-radius:11px!important;background:#fff!important;padding:12px 17px!important;min-height:64px}
-    #comment-area:focus-within{border-color:#8093eb!important}
-    #body{flex:1;min-width:100px;background:#fff!important;border:0!important;border-radius:0!important}
-    #editor{background:#fff!important;border:0!important;padding:4px 0!important;min-height:28px!important}
-    #footer{display:flex!important;visibility:visible!important;align-items:center!important;flex-wrap:wrap;gap:12px!important;position:static!important;margin:0!important;padding:0!important;height:auto!important;min-width:0}
-    #footer>.tool-btn,#footer>.bilishu-editor-tool{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:28px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:#70757f!important;font:23px/1 sans-serif;cursor:pointer}
-    #footer>.tool-btn bili-icon{width:23px!important;height:23px!important;font-size:23px!important}
-    #footer>.bilishu-editor-tool svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    #footer>.bilishu-editor-tool:disabled{cursor:default;opacity:.55}
-    #footer>.bilishu-editor-tool:focus-visible{outline:2px solid #8093eb;outline-offset:3px;border-radius:3px}
-    #optional{display:none!important;order:10;flex-basis:100%;font-size:12px;color:#8f959e;min-height:22px}
-    :host([data-bilishu-options-open]) #optional,#optional:has(bili-checkbox[checked="true"]),#optional:has(input:checked){display:block!important}
-    #pub{margin:0 0 0 6px!important;padding:0!important;flex:none}
-    #pub button{display:flex!important;align-items:center;justify-content:center;width:32px!important;height:30px!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;color:#4e6ef2!important;font-size:0!important;border-radius:4px!important;cursor:pointer}
-    #pub button::after{content:'';display:block;width:27px;height:27px;background:currentColor;clip-path:polygon(7% 4%,96% 50%,7% 96%,18% 58%,63% 50%,18% 42%)}
-    #pub button:disabled{color:#bbbfc5!important;cursor:default}
-    :host([data-bilishu-expanded]) #body{flex-basis:100%}
-    :host([data-bilishu-expanded]) #editor{min-height:128px!important}
-    :host([data-bilishu-expanded]) #footer{margin-left:auto!important;margin-top:8px!important}
-    @media(max-width:1100px){#body{flex-basis:100%}#footer{margin-left:auto!important;margin-top:6px!important}}
-  `,
-    "BILI-COMMENT-RICH-TEXTAREA": `.brt-editor{min-height:28px!important;max-height:150px!important;overflow:auto!important;color:#1f2329!important;background:#fff!important;font:15px/28px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif!important}.brt-placeholder{color:#95999f!important;font-size:0!important;line-height:28px!important}.brt-placeholder::after{content:attr(data-bilishu-placeholder);font-size:15px}`
-  };
-  const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
-  function decorateAttr(el, name, value) {
-    if (!mounted.attrs.has(el)) mounted.attrs.set(el, /* @__PURE__ */ new Map());
-    const before = mounted.attrs.get(el);
-    if (!before.has(name)) before.set(name, el.getAttribute(name));
-    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-  }
-  function addTool(root, attr, label, html, handler) {
-    if (root.querySelector(`[${attr}]`)) return;
-    const footer = root.querySelector("#footer");
-    if (!footer) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "bilishu-editor-tool";
-    button.setAttribute(attr, "");
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    button.innerHTML = html;
-    if (handler) button.onclick = handler;
-    else button.disabled = true;
-    footer.insertBefore(button, attr === "data-bilishu-format" ? footer.firstChild : footer.querySelector("#pub"));
-    mounted.nodes.add(button);
-  }
-  function skinNative(host) {
-    var _a;
-    for (const el of [host, ...deepAll("bili-comments-header-renderer,bili-comment-box,bili-comment-rich-textarea,bili-comment-thread-renderer", host.shadowRoot || host)]) {
-      if (!el.shadowRoot || !css[el.tagName]) continue;
-      if (!el.shadowRoot.querySelector("style[data-bilishu-editor]")) {
-        const style = document.createElement("style");
-        style.dataset.bilishuEditor = "1";
-        style.textContent = css[el.tagName] + "\n[data-bilishu-end-hint]{display:none!important}";
-        el.shadowRoot.append(style);
-        mounted.styles.add(style);
-      }
-      const chromeHints = ["BILI-COMMENTS", "BILI-COMMENT-THREAD-RENDERER"].includes(el.tagName) ? el.shadowRoot.querySelectorAll("div,p,span") : [];
-      for (const hint of chromeHints) {
-        const isEnd = hint.children.length === 0 && hint.textContent.trim() === "没有更多评论";
-        if (isEnd) decorateAttr(hint, "data-bilishu-end-hint", "");
-        else if (hint.hasAttribute("data-bilishu-end-hint")) hint.removeAttribute("data-bilishu-end-hint");
-      }
-      if (el.tagName === "BILI-COMMENT-RICH-TEXTAREA") {
-        const hint = el.shadowRoot.querySelector(".brt-placeholder");
-        if (hint) decorateAttr(hint, "data-bilishu-placeholder", replyName ? "回复 " + replyName : "发送给 " + (((_a = document.querySelector(".im-chat-title")) == null ? void 0 : _a.textContent.trim()) || "当前会话"));
-      }
-      if (el.tagName === "BILI-COMMENT-BOX") {
-        const root = el.shadowRoot;
-        addTool(root, "data-bilishu-format", "B 站评论暂不支持富文本格式", "Aa");
-        addTool(root, "data-bilishu-options", "更多发送选项", icon('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'), (e) => {
-          const open = !el.hasAttribute("data-bilishu-options-open");
-          if (open) decorateAttr(el, "data-bilishu-options-open", "");
-          else el.removeAttribute("data-bilishu-options-open");
-          e.currentTarget.setAttribute("aria-expanded", String(open));
-        });
-        addTool(root, "data-bilishu-expand", "展开输入框", icon('<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7"/>'), (e) => {
-          const open = !el.hasAttribute("data-bilishu-expanded");
-          if (open) decorateAttr(el, "data-bilishu-expanded", "");
-          else el.removeAttribute("data-bilishu-expanded");
-          e.currentTarget.setAttribute("aria-expanded", String(open));
-          e.currentTarget.title = open ? "收起输入框" : "展开输入框";
-        });
-        const send = root.querySelector("#pub button");
-        if (send) {
-          decorateAttr(send, "aria-label", "发送评论");
-          decorateAttr(send, "title", "发送评论");
-        }
-      }
-    }
-  }
+  const commentEditor = createNativeCommentEditorController({
+    doc: document,
+    win: window,
+    deepAll,
+    onNativeFallback: () => nativeMode()
+  });
   function restoreNativeCommentEditor() {
-    if (!mounted) return;
-    const { host, anchor, styles, dock, panel, attrs, nodes } = mounted;
-    mounted = null;
-    replyName = "";
-    for (const node of nodes) node.remove();
-    for (const [node, before] of attrs) for (const [name, value] of before) {
-      if (value === null) node.removeAttribute(name);
-      else node.setAttribute(name, value);
-    }
-    for (const s of styles) s.remove();
-    host.removeAttribute("data-bilishu-reply");
-    deepAll("[data-bilishu-active-reply]", host.shadowRoot || host).forEach((el) => el.removeAttribute("data-bilishu-active-reply"));
-    if (anchor.isConnected) anchor.replaceWith(host);
-    else host.remove();
-    dock.remove();
-    panel.classList.remove("im-has-native-editor");
+    commentEditor.release({ reason: "restore-editor" });
   }
   function syncNativeCommentEditor() {
+    var _a;
     const panel = document.querySelector(".im-chat-panel"), key = location.pathname + location.search;
     if (getViewMode() !== "im" || !currentVideo() || !panel) {
       restoreNativeCommentEditor();
       return;
     }
-    if (mounted && (mounted.key !== key || !mounted.anchor.isConnected || !mounted.host.isConnected)) restoreNativeCommentEditor();
-    if (!mounted) {
-      const host = document.querySelector("bili-comments");
-      if (!host) return;
-      const anchor = document.createComment("BiliShu native comment position");
-      host.before(anchor);
-      const dock = document.createElement("div");
-      dock.className = "im-native-comment-dock";
-      dock.innerHTML = '<div class="im-native-comment-caption"><span>评论到当前视频</span><button class="im-cancel-reply" hidden>取消回复</button><button class="im-native-comment-fallback">原版评论</button></div><div class="im-native-comment-slot"></div>';
-      panel.append(dock);
-      dock.querySelector(".im-native-comment-slot").append(host);
-      mounted = { key, host, anchor, dock, panel, styles: /* @__PURE__ */ new Set(), attrs: /* @__PURE__ */ new Map(), nodes: /* @__PURE__ */ new Set() };
-      panel.classList.add("im-has-native-editor");
-      dock.querySelector(".im-native-comment-fallback").onclick = () => {
-        restoreNativeCommentEditor();
-        if (lifecycle) {
-          lifecycle.enterNativeMode("comment-fallback");
-        } else {
-          setViewMode("native");
-        }
-      };
-      dock.querySelector(".im-cancel-reply").onclick = () => {
-        replyName = "";
-        host.removeAttribute("data-bilishu-reply");
-        syncNativeCommentEditor();
-      };
-    }
-    skinNative(mounted.host);
+    const chatTitle = ((_a = document.querySelector(".im-chat-title")) == null ? void 0 : _a.textContent.trim()) || "当前会话";
+    commentEditor.mount(panel, { key, chatTitle, sessionScope: activeSessionScope });
     syncColleagueIsolation();
-    const caption = mounted.dock.querySelector(".im-native-comment-caption span");
-    const ready = !!deepAll("bili-comment-box", mounted.host.shadowRoot || mounted.host).length;
-    const text2 = replyName ? "回复 " + replyName : ready ? "评论到当前视频" : "正在加载 B 站评论编辑器…";
-    if (caption.textContent !== text2) caption.textContent = text2;
-    const cancel = mounted.dock.querySelector(".im-cancel-reply");
-    if (cancel.hidden !== !replyName) cancel.hidden = !replyName;
   }
   function replyInSkin(id) {
     syncNativeCommentEditor();
-    if (!mounted) {
+    if (!commentEditor.getState().borrowed) {
       toast("评论编辑器尚未就绪");
       return;
     }
@@ -1698,12 +1630,15 @@ export function startBaselineRuntime(options = {}) {
       toast("这条回复已离开原站当前页，请重新展开后回复");
       return;
     }
-    replyName = action.name;
-    mounted.host.setAttribute("data-bilishu-reply", "1");
-    deepAll("[data-bilishu-active-reply]", mounted.host.shadowRoot || mounted.host).forEach((el) => el.removeAttribute("data-bilishu-active-reply"));
-    action.container.setAttribute("data-bilishu-active-reply", "1");
-    action.button.click();
-    syncNativeCommentEditor();
+    commentEditor.enterReplyTarget({
+      commentId: id,
+      rpid: action.rpid || "",
+      name: action.name,
+      snippet: action.snippet || "",
+      threadContainer: action.container,
+      replyButton: action.button
+    });
+    syncColleagueIsolation();
   }
     const docIcon = '<svg viewBox="0 0 32 36" fill="none"><path d="M5 1h17l8 8v24a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M10 12h13M10 18h13M10 24h8" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>';
   const sorts = SEARCH_SORTS;
@@ -2152,6 +2087,10 @@ export function startBaselineRuntime(options = {}) {
         toggleColorTheme();
         return;
       }
+      if (e.target.closest('[data-act="account"]')) {
+        clickNativeAccount();
+        return;
+      }
       const act = e.target.closest("[data-act]");
       if (!act || !bar.contains(act)) return;
       toast(act.dataset.act === "create" ? "装饰按钮 · 创建" : "装饰按钮 · 投屏");
@@ -2170,12 +2109,14 @@ export function startBaselineRuntime(options = {}) {
       (document.body || document.documentElement).appendChild(bar);
     }
     bindTitlebarOnce(bar);
-    const src = nativeAvatarSrc();
-    const name = nativeDisplayName();
+    const acc = accountState();
+    const src = acc.avatarSrc;
+    const name = acc.displayName;
+    const accountTitle = acc.signedIn ? `${name} · 点击进入个人空间` : `${name} · 点击打开 B 站登录`;
     const html = `
-    <div class="me-chip" title="${escapeHtml(name)}">
+    <button type="button" class="me-chip" data-act="account" title="${escapeHtml(accountTitle)}" aria-label="${escapeHtml(accountTitle)}">
       <div class="im-rail-avatar">${personAvatarHtml("im-rail-me-ava", name, src, "me", true)}</div>
-    </div>
+    </button>
     <div class="title-actions">
       <button type="button" class="t-btn im-dark-toggle" title="深色模式">${isDarkEffective() ? ICONS.sun : ICONS.moon}</button>
       <button type="button" class="t-btn" data-act="cast" title="投屏"><span class="dot"></span>${ICONS.monitor}</button>
@@ -2382,18 +2323,33 @@ export function startBaselineRuntime(options = {}) {
     const me = (nativeProfilePath() || "").replace(/^\//, "").toLowerCase();
     me && t.handle && me === t.handle.toLowerCase();
     const followBtnHtml = "";
+    const parts = playerBorrow.readMultiPartList();
+    const partSwitcherHtml =
+      parts.length > 1
+        ? `<div class="im-part-switcher">${parts
+            .map(
+              (p) =>
+                `<button type="button" class="im-part-btn${p.active ? " is-active" : ""}" data-href="${escapeHtml(p.href)}" data-part="${escapeHtml(p.part)}">P${escapeHtml(p.part)} · ${escapeHtml(p.title)}</button>`
+            )
+            .join("")}</div>`
+        : "";
+    const playbackMeta =
+      t.part || t.startTime
+        ? `<span class="im-msg-source">${escapeHtml([t.part ? `P${t.part}` : "", t.startTime ? `起播 ${t.startTime}s` : ""].filter(Boolean).join(" · "))}</span>`
+        : "";
     return `<div class="im-thread-pin" data-pin-id="${escapeHtml(t.id || "")}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-profile="${escapeHtml(t.profileHref || "")}" data-handle="${escapeHtml(t.handle || "")}" data-lang="orig">
     <div class="im-thread-pin-head">
       ${ava}
       <div class="im-thread-pin-names">
         <span class="im-thread-pin-name">${escapeHtml(t.name)}</span>
-        <span class="im-thread-pin-handle">@${escapeHtml(t.handle || "")} · ${escapeHtml(t.time || "")}</span>
+        <span class="im-thread-pin-handle">${playbackMeta}@${escapeHtml(t.handle || "")} · ${escapeHtml(t.time || "")}</span>
       </div>
       ${followBtnHtml}
     </div>
     <div class="im-thread-pin-body">${body}</div>
     ${quote}
     ${extrasHtml(t)}
+    ${partSwitcherHtml}
     ${photos ? `<div class="im-thread-pin-photos">${photos}</div>` : ""}
     <div class="im-thread-pin-actions">
       ${transAct}
@@ -3125,9 +3081,18 @@ export function startBaselineRuntime(options = {}) {
     }
     const keepTop = dbody.dataset.pinId && pt && dbody.dataset.pinId === pt.id ? dbody.scrollTop : 0;
     dbody.dataset.sig = pt ? pt.id : html;
+    playerBorrow.reconcileReplacement();
     const nativeHost = dbody.querySelector("#bilibili-player");
-    const oldMedia = nativeHost == null ? void 0 : nativeHost.closest(".im-video");
+    const keepMedia =
+      nativeHost &&
+      pt &&
+      playerBorrow.getState().borrowed &&
+      playerBorrow.getState().contentId === pt.id;
+    const oldMedia = keepMedia ? nativeHost.closest(".im-video") : null;
     if (oldMedia) oldMedia.remove();
+    else if (playerBorrow.getState().borrowed) {
+      playerBorrow.release({ pauseMedia: true, reason: "detail-re-render" });
+    }
     dbody.innerHTML = html;
     if (oldMedia) (_h = dbody.querySelector(".im-thread-pin .im-video")) == null ? void 0 : _h.replaceWith(oldMedia);
     if (pt) {
@@ -3540,11 +3505,32 @@ export function startBaselineRuntime(options = {}) {
       longtext.classList.toggle("is-open");
       return;
     }
+    const fallbackAct = e.target.closest('[data-act="player-native-fallback"]');
+    if (fallbackAct) {
+      e.preventDefault();
+      e.stopPropagation();
+      nativeMode();
+      return;
+    }
+    const partBtn = e.target.closest(".im-part-btn");
+    if (partBtn && partBtn.dataset.href) {
+      e.preventDefault();
+      e.stopPropagation();
+      const ptTarget = parseVideoTarget(partBtn.dataset.href);
+      if (ptTarget) saveVideoReturnOrigin(ptTarget);
+      navigateX(partBtn.dataset.href);
+      return;
+    }
     const video = e.target.closest(".im-video");
     if (video) {
       var _vMsg;
       e.stopPropagation();
-      if (video.classList.contains("is-playing") && e.target.closest("button, [role='button'], [role='slider'], input")) return;
+      if (
+        video.classList.contains("is-playing") &&
+        (e.target.closest("#bilibili-player") || e.target.closest("button, [role='button'], [role='slider'], input, select, li"))
+      ) {
+        return;
+      }
       playInlineVideo(video, {
         src: video.dataset.src || "",
         poster: ((_a = video.querySelector("img")) == null ? void 0 : _a.src) || "",
@@ -3930,6 +3916,7 @@ export function startBaselineRuntime(options = {}) {
     return true;
   }
   function closeDetailDrawer() {
+    playerBorrow.release({ pauseMedia: true, reason: "close-detail-drawer" });
     closeCommentThread();
     closeImVideoModal();
     setDetailOpen(false);
@@ -4020,15 +4007,36 @@ export function startBaselineRuntime(options = {}) {
       setOrgName(v.trim() || skin.orgName);
       ensureRail();
     });
-    (_b = rail.querySelector(".im-rail-me")) == null ? void 0 : _b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const p = nativeProfilePath();
-      if (p) navigateX(p);
-    });
-    (_c = rail.querySelector(".im-rail-avatar")) == null ? void 0 : _c.addEventListener("click", () => {
-      const p = nativeProfilePath();
-      if (p) navigateX(p);
-    });
+    const meEl = rail.querySelector(".im-rail-me");
+    if (meEl) {
+      meEl.setAttribute("role", "button");
+      meEl.setAttribute("tabindex", "0");
+      meEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clickNativeAccount();
+      });
+      meEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          clickNativeAccount();
+        }
+      });
+    }
+    const avatarEl = rail.querySelector(".im-rail-avatar");
+    if (avatarEl) {
+      avatarEl.setAttribute("role", "button");
+      avatarEl.setAttribute("tabindex", "0");
+      avatarEl.addEventListener("click", () => {
+        clickNativeAccount();
+      });
+      avatarEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          clickNativeAccount();
+        }
+      });
+    }
     (_d = rail.querySelector(".im-search-launcher")) == null ? void 0 : _d.addEventListener("click", openSearchView);
     (_e = rail.querySelector(".im-create-trigger")) == null ? void 0 : _e.addEventListener("click", (e) => toggleCreateMenu(e.currentTarget));
     (_f = rail.querySelector(".im-dark-toggle")) == null ? void 0 : _f.addEventListener("click", () => toggleColorTheme());
@@ -4067,10 +4075,26 @@ export function startBaselineRuntime(options = {}) {
     });
   }
   function refreshMe(rail) {
+    const acc = accountState();
+    const uname = acc.displayName;
+    const src = acc.avatarSrc;
+    const accountTitle = acc.signedIn ? `${uname} · 点击进入个人空间` : `${uname} · 点击打开 B 站登录`;
+    const bar = document.querySelector(".im-titlebar");
+    if (bar) {
+      const chip = bar.querySelector(".me-chip");
+      if (chip) {
+        chip.title = accountTitle;
+        chip.setAttribute("aria-label", accountTitle);
+      }
+      const nextChipAva = personAvatarHtml("im-rail-me-ava", uname, src, "me", true);
+      const chipAvatarWrap = bar.querySelector(".im-rail-avatar");
+      if (chipAvatarWrap && chipAvatarWrap.dataset.ximMeSig !== nextChipAva) {
+        chipAvatarWrap.dataset.ximMeSig = nextChipAva;
+        chipAvatarWrap.innerHTML = nextChipAva;
+      }
+    }
     rail = rail || document.querySelector(".im-rail");
     if (!rail) return;
-    const uname = nativeDisplayName();
-    const src = nativeAvatarSrc();
     const headWrap = rail.querySelector(".im-rail-avatar, .im-rail-me");
     if (headWrap) {
       const next = personAvatarHtml("im-rail-me-ava", uname, src, "me", true);
@@ -4085,6 +4109,10 @@ export function startBaselineRuntime(options = {}) {
           headWrap.insertAdjacentHTML("afterbegin", next);
         }
       }
+    }
+    const nameEl = rail.querySelector(".im-rail-user-name");
+    if (nameEl && nameEl.textContent !== uname) {
+      nameEl.textContent = uname;
     }
   }
   let filterUnread = false;
@@ -4491,6 +4519,7 @@ export function startBaselineRuntime(options = {}) {
     const removedContainers = [".im-titlebar", ".im-rail", ".im-strip", ".im-list-panel", ".im-chat-panel", ".im-search-view", ".im-create-menu", ".xim-skin-menu", ".im-detail", ".im-img-modal", ".im-video-modal"]
       .map((s) => document.querySelector(s))
       .filter(Boolean);
+    playerBorrow.release({ pauseMedia: true, reason: "remove-shell" });
     closeColleagueChat();
     restoreNativeCommentEditor();
     removeSearchView();
@@ -4539,7 +4568,7 @@ export function startBaselineRuntime(options = {}) {
     }
     if (window.top !== window.self) return;
     const version = USERSCRIPT_METADATA.version;
-    console.info(`[dingbili] v${version} (P1-04 feed/channels/search) loaded, skin=${currentSkinId()}`);
+    console.info(`[dingbili] v${version} (P1-05 player/account/editor) loaded, skin=${currentSkinId()}`);
 
     function injectStyle() {
       let style = document.getElementById(STYLE_ID);
@@ -4640,7 +4669,9 @@ export function startBaselineRuntime(options = {}) {
           if (work.feed) {
             syncChatMessages({ fullScan: false });
           } else if (work.detail) {
+            playerBorrow.reconcileReplacement();
             syncDetailDrawer();
+            syncNativeCommentEditor();
           } else if (work.search) {
             syncSearchView();
           }
@@ -4781,6 +4812,15 @@ export function startBaselineRuntime(options = {}) {
         returnOrigin: readVideoReturnOrigin(),
         feedMetrics: feedEngine.getMetrics(),
         searchState: searchActionState.getState(),
+      }),
+      configurable: true,
+    });
+
+    Object.defineProperty(window, "__dingbiliNativeComponents", {
+      value: () => ({
+        player: playerBorrow.getState(),
+        editor: commentEditor.getState(),
+        account: readNativeAccountState(document),
       }),
       configurable: true,
     });

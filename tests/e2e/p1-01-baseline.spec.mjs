@@ -149,13 +149,14 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       expect(dingtalkGeom.listW).toBe(320);
       expect(dingtalkGeom.chatW).toBe(1064);
 
-      // KF-09 KNOWN FAILURE BASELINE (to be fixed in P1-05):
-      // DingTalk titlebar avatar (.im-titlebar .me-chip) is static and triggers no account/login action on click
-      const beforeAvatarUrl = page.url();
+      // KF-09 FIXED IN P1-05:
+      // DingTalk titlebar avatar (.im-titlebar .me-chip) delegates to native account flow (native fallback when anonymous fixture has no login trigger)
       await page.locator('.im-titlebar .me-chip').click();
-      await page.waitForTimeout(150);
-      expect(page.url()).toBe(beforeAvatarUrl);
-      expect(await page.evaluate(() => window.__dingbiliAdapters?.()?.preferences?.viewMode || 'im')).toBe('im');
+      await expect(page.locator('.xim-fab')).toBeVisible();
+      await expect(page.locator('.im-chat-panel')).toHaveCount(0);
+      expect(await page.evaluate(() => window.__dingbiliAdapters?.()?.preferences?.viewMode)).toBe('native');
+      await page.locator('.xim-fab').click();
+      await expect(page.locator('.im-chat-panel')).toBeVisible();
 
       await selectSkinViaMenu('feishu');
       const feishuGeom = await measureLayout();
@@ -485,20 +486,37 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await expect(page.locator('.im-native-comment-caption span')).toHaveText('回复 样本丙');
       expect(await page.evaluate(() => window.__fixture.replyClicks)).toEqual(['3']);
 
-      // Click "取消回复" -> caption resets BUT KF-08 KNOWN FAILURE BASELINE: data-bilishu-active-reply remains on thread
+      // Click "取消回复" -> caption resets AND KF-08 FIXED IN P1-05:
+      // clears host & thread markers and blocks skin publish when host cancel cannot be confirmed
       await page.locator('.im-cancel-reply').click();
       await expect(page.locator('.im-native-comment-caption span')).toHaveText('评论到当前视频');
+      await expect(page.locator('.im-native-comment-warning')).toBeVisible();
       const afterCancel = await page.evaluate(() => {
         const host = window.__fixture.origComments;
         const thread = host.shadowRoot.querySelector('bili-comment-thread-renderer');
         return {
           hostReplyAttr: host.getAttribute('data-bilishu-reply'),
+          hostDingbiliReplyAttr: host.getAttribute('data-dingbili-reply'),
           threadActiveReplyAttr: thread?.getAttribute('data-bilishu-active-reply'),
+          threadDingbiliActiveAttr: thread?.getAttribute('data-dingbili-active-reply'),
+          sendBlockedAttr: host.getAttribute('data-dingbili-send-blocked'),
+          editorState: window.__dingbiliNativeComponents?.()?.editor || null,
         };
       });
       expect(afterCancel.hostReplyAttr).toBeNull();
-      // KF-08 KNOWN FAILURE BASELINE (to be fixed in P1-05/P1-06):
-      expect(afterCancel.threadActiveReplyAttr).toBe('1');
+      expect(afterCancel.hostDingbiliReplyAttr).toBeNull();
+      expect(afterCancel.threadActiveReplyAttr).toBeNull();
+      expect(afterCancel.threadDingbiliActiveAttr).toBeNull();
+      expect(afterCancel.sendBlockedAttr).toBe('1');
+      expect(afterCancel.editorState?.sendBlocked).toBe(true);
+      expect(afterCancel.editorState?.targetListenerCount).toBe(0);
+
+      // Skin-side publish is blocked until returning to native editor
+      await page.evaluate(() => {
+        const host = window.__fixture.origComments;
+        host.shadowRoot.querySelector('bili-comment-box').shadowRoot.querySelector('#pub button').click();
+      });
+      expect(await page.evaluate(() => window.__fixture.publishClicks)).toBe(0);
 
       // KF-11 / DM4 KNOWN FAILURE BASELINE (to be fixed in P1-06):
       // Clicking .im-detail-expand scrolls window once and unconditionally reports "没有更多折叠评论" (expandAllComments returns 0)
@@ -514,7 +532,7 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await page.waitForTimeout(150);
       expect(await page.evaluate(() => window.__fixture.scrollByCount)).toBe(1);
 
-      // Exit to native via "原版评论" -> bili-comments returns to #comment-origin before #comment-sibling
+      // Exit to native via "原版评论" -> bili-comments returns to #comment-origin before #comment-sibling & unblocks publish
       await page.locator('.im-native-comment-fallback').click();
       await expect(page.locator('.im-chat-panel')).toHaveCount(0);
       const commentRestored = await page.evaluate(() => {
@@ -522,16 +540,22 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
         const origin = document.getElementById('comment-origin');
         const sibling = document.getElementById('comment-sibling');
         const injectedStyles = host.shadowRoot.querySelectorAll('style[data-bilishu-native], style').length;
+        const sendBlockedAttr = host.getAttribute('data-dingbili-send-blocked');
+        host.shadowRoot.querySelector('bili-comment-box').shadowRoot.querySelector('#pub button').click();
         return {
           parentIsOrigin: host.parentElement === origin,
           beforeSibling: host.nextElementSibling === sibling,
           injectedStyles,
+          sendBlockedAttr,
+          publishClicks: window.__fixture.publishClicks,
         };
       });
       expect(commentRestored).toEqual({
         parentIsOrigin: true,
         beforeSibling: true,
         injectedStyles: 0,
+        sendBlockedAttr: null,
+        publishClicks: 1,
       });
 
       expect(pageErrors).toEqual([]);
