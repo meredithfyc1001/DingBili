@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DingBili · B站钉钉皮肤
 // @namespace    https://github.com/meredithfyc1001/DingBili
-// @version      0.1.0-p1.5
+// @version      0.1.0-p1.6
 // @author       DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)
 // @description  基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。
 // @match        https://www.bilibili.com/*
@@ -945,6 +945,20 @@ html.im-theme .im-native-comment-dock{flex:none;position:relative;z-index:45;bac
 .im-reply-preview{font:12px/18px "Microsoft YaHei",sans-serif;color:#4e6ef2;background:#f0f4ff;border-left:2px solid #4e6ef2;padding:4px 8px;border-radius:4px;margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .im-native-comment-warning{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff2f0;border:1px solid #ffccc7;color:#cf1322;border-radius:6px;padding:6px 10px;margin:0 0 8px;font:12px/18px "Microsoft YaHei",sans-serif}
 .im-warning-fallback-btn{border:1px solid #ff7875;background:#fff;color:#cf1322;border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;flex:none}
+.im-native-publish-status{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:6px;padding:5px 10px;margin:0 0 8px;font:12px/18px "Microsoft YaHei",sans-serif;border:1px solid #d6e4ff;background:#f0f5ff;color:#1d39c4}
+.im-native-publish-status[hidden]{display:none!important}
+.im-native-publish-status[data-publish-status="confirmed"]{border-color:#b7eb8f;background:#f6ffed;color:#389e0d}
+.im-native-publish-status[data-publish-status="rejected"],.im-native-publish-status[data-publish-status="failed"],.im-native-publish-status[data-publish-status="blocked"]{border-color:#ffccc7;background:#fff2f0;color:#cf1322}
+.im-publish-retry-btn{border:1px solid currentColor;background:#fff;color:inherit;border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;flex:none}
+.im-comments-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 14px 16px;padding:8px 12px;border-radius:8px;border:1px solid var(--im-border,#e6e8eb);background:var(--im-card,#fff);font:12px/18px "Microsoft YaHei",sans-serif;color:var(--im-text-2,#4a4f5c)}
+.im-pagination-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.im-pagination-label{font-weight:500;color:var(--im-text,#1a1d24)}
+.im-pagination-status{color:var(--im-text-3,#8a8f99)}
+.im-comments-pagination[data-pagination-status="error"] .im-pagination-status,.im-comments-pagination[data-pagination-status="timeout"] .im-pagination-status{color:#cf1322}
+.im-pagination-btn,.im-comment-thread-more{border:1px solid #4e6ef2;background:#f0f4ff;color:#4e6ef2;border-radius:6px;padding:4px 12px;cursor:pointer;font:12px/18px "Microsoft YaHei",sans-serif;flex:none}
+.im-pagination-btn:disabled,.im-comment-thread-more:disabled{opacity:.5;cursor:default}
+.im-root-retry-btn,.im-comment-thread-more.im-retry-btn{border-color:#ff7875;background:#fff2f0;color:#cf1322}
+.im-comment-quote{font-size:12px;line-height:1.5;color:var(--im-text-2,#646a73);background:var(--im-hover,#f2f3f5);border-left:2px solid var(--im-accent,#4e6ef2);padding:4px 8px;border-radius:0 6px 6px 0;margin-bottom:6px;overflow-wrap:anywhere}
 .im-part-switcher{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .im-part-btn{border:1px solid #dcdfe5;background:#f7f8fa;color:#1f2329;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
 .im-part-btn.is-active{border-color:#4e6ef2;background:#eef2ff;color:#4e6ef2;font-weight:500}
@@ -953,6 +967,10 @@ html.im-theme .im-native-comment-dock{flex:none;position:relative;z-index:45;bac
 html.im-theme .im-colleague-view{position:absolute;inset:0;z-index:90;display:flex;flex-direction:column;background:#fff;color:#1f2329;min-height:0;color-scheme:light}
 .im-colleague-view>header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eff0f2;padding:14px 24px;min-height:66px;flex:none}
 .im-colleague-view>header>div{display:flex;align-items:center;gap:12px}.im-colleague-view>header strong{font-size:16px;font-weight:500}
+.im-local-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;font-size:11px;line-height:16px;font-weight:500;color:#4e6ef2;background:#eef2ff;border:1px solid #d6e4ff;vertical-align:middle}
+.im-colleague-author .im-local-badge{margin:0 6px}
+.im-colleague-storage-banner{display:flex;align-items:center;gap:8px;padding:8px 20px;background:#fffbe6;border-bottom:1px solid #ffe58f;color:#ad6800;font:12px/18px "Microsoft YaHei",sans-serif;flex:none}
+.im-colleague-storage-banner[hidden]{display:none!important}
 .im-colleague-close{border:0;background:transparent;font-size:28px;color:#767d87;cursor:pointer}
 .im-colleague-history{flex:1;min-height:0;overflow:auto;padding:24px}
 .im-colleague-message{display:flex;gap:12px;align-items:flex-start;margin-bottom:22px}.im-colleague-message>div{max-width:78%;min-width:0}
@@ -8160,7 +8178,10 @@ ${currentModel.hostCss}` : "");
     win = typeof window !== "undefined" ? window : globalThis,
     deepAll = fallbackDeepAll,
     onNativeFallback = null,
-    onStateChange = null
+    onStateChange = null,
+    onCancelReply = null,
+    onPublishEvent = null,
+    onPublishRetry = null
   } = {}) {
     let mounted = null;
     let waitingDock = null;
@@ -8172,11 +8193,37 @@ ${currentModel.hostCss}` : "");
     let parentReplacedCount = 0;
     let lastParentReplaced = false;
     let lastCancelResult = null;
+    let lastPublishUiState = null;
     let cancelConfirmTimer = 0;
     let currentChatTitle = "当前会话";
     const editorListeners = [];
     const replyListeners = [];
     const targetChangeListeners = /* @__PURE__ */ new Set();
+    const handledPublishEvents = /* @__PURE__ */ new WeakSet();
+    function isTargetConnected(target) {
+      if (!target) return false;
+      if (typeof target.isConnected === "boolean") return target.isConnected;
+      if (target.host && typeof target.host.isConnected === "boolean") return target.host.isConnected;
+      return true;
+    }
+    function pruneDisconnectedEditorListeners() {
+      for (let i = editorListeners.length - 1; i >= 0; i -= 1) {
+        const entry = editorListeners[i];
+        if (!isTargetConnected(entry.target)) {
+          try {
+            entry.target.removeEventListener?.(entry.type, entry.fn, entry.options);
+          } catch {
+          }
+          if (entry.disconnect) {
+            try {
+              entry.disconnect();
+            } catch {
+            }
+          }
+          editorListeners.splice(i, 1);
+        }
+      }
+    }
     function addTrackedListener(bucket, target, type, fn, options) {
       if (!target || typeof target.addEventListener !== "function") return () => {
       };
@@ -8251,16 +8298,48 @@ ${currentModel.hostCss}` : "");
       if (!mounted || !root || mounted.guardedRoots.has(root)) return;
       mounted.guardedRoots.add(root);
       const guardClick = (e) => {
-        if (!sendBlocked) return;
         const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
         const hitPub = path.some(
           (n) => n && n.nodeType === 1 && (n.matches?.("#pub button, #pub bili-text-button, [data-pub-btn]") || n.id === "pub")
         );
-        if (hitPub) {
+        if (!hitPub) return;
+        if (handledPublishEvents.has(e)) return;
+        handledPublishEvents.add(e);
+        const preState = mounted ? inspectNativeReplyState(mounted.host, { deepAll }) : null;
+        const isTopLevel = !activeReply && !preState?.hasActiveTarget;
+        const targetRpid = isTopLevel ? "" : String(activeReply?.rpid || preState?.targetRpid || "");
+        if (sendBlocked) {
           e.preventDefault();
           e.stopImmediatePropagation?.();
           e.stopPropagation();
           updateDockUi();
+          onPublishEvent?.({
+            stage: "blocked",
+            reason: "editor-send-blocked",
+            isTopLevel,
+            targetRpid,
+            nativeState: preState
+          });
+          return;
+        }
+        if (onPublishEvent && mounted) {
+          const checkHost = mounted.host;
+          const activeBox = isTopLevel ? preState?.topBox : preState?.inlineBox || preState?.topBox;
+          Promise.resolve().then(() => {
+            if (!mounted || mounted.host !== checkHost) return;
+            const hostStatus = activeBox?.getAttribute?.("data-publish-status") || checkHost.getAttribute?.("data-publish-status") || "";
+            const hostReason = activeBox?.getAttribute?.("data-publish-reason") || checkHost.getAttribute?.("data-publish-reason") || "";
+            onPublishEvent({
+              stage: "delegated",
+              isTopLevel,
+              targetRpid,
+              hostStatus: String(hostStatus || "").trim(),
+              hostReason: String(hostReason || "").trim(),
+              activeBox,
+              host: checkHost,
+              nativeState: preState
+            });
+          });
         }
       };
       const guardKeydown = (e) => {
@@ -8270,18 +8349,52 @@ ${currentModel.hostCss}` : "");
           e.stopImmediatePropagation?.();
           e.stopPropagation();
           updateDockUi();
+          const preState = mounted ? inspectNativeReplyState(mounted.host, { deepAll }) : null;
+          onPublishEvent?.({
+            stage: "blocked",
+            reason: "editor-send-blocked",
+            isTopLevel: !activeReply && !preState?.hasActiveTarget,
+            targetRpid: String(activeReply?.rpid || preState?.targetRpid || ""),
+            nativeState: preState
+          });
         }
       };
       addTrackedListener(editorListeners, root, "click", guardClick, true);
       addTrackedListener(editorListeners, root, "keydown", guardKeydown, true);
     }
+    function observePublishStatusOnElement(el) {
+      if (!mounted || !el || mounted.observedStatusEls.has(el)) return;
+      const MutationObs = win?.MutationObserver || globalThis.MutationObserver;
+      if (typeof MutationObs !== "function") return;
+      mounted.observedStatusEls.add(el);
+      const checkHost = mounted.host;
+      const obs = new MutationObs(() => {
+        if (!mounted || mounted.host !== checkHost) return;
+        const hostStatus = String(el.getAttribute?.("data-publish-status") || "").trim();
+        if (!hostStatus) return;
+        const hostReason = String(el.getAttribute?.("data-publish-reason") || "").trim();
+        onPublishEvent?.({
+          stage: "status-update",
+          hostStatus,
+          hostReason,
+          host: checkHost,
+          sourceElement: el
+        });
+      });
+      obs.observe(el, { attributes: true, attributeFilter: ["data-publish-status", "data-publish-reason"] });
+      editorListeners.push({ disconnect: () => obs.disconnect(), target: el, type: "publish-status-observer", fn: null });
+    }
     function skinNative(host) {
       if (!mounted || !host) return;
+      pruneDisconnectedEditorListeners();
       const shadowEls = [
         host,
         ...deepAll("bili-comments-header-renderer,bili-comment-box,bili-comment-rich-textarea,bili-comment-thread-renderer", host.shadowRoot || host)
       ];
       for (const el of shadowEls) {
+        if (el.tagName === "BILI-COMMENT-BOX" || el.tagName === "BILI-COMMENTS") {
+          observePublishStatusOnElement(el);
+        }
         if (!el.shadowRoot || !EDITOR_CSS[el.tagName]) continue;
         if (!el.shadowRoot.querySelector?.("style[data-bilishu-editor]")) {
           const style = doc.createElement("style");
@@ -8387,6 +8500,65 @@ ${currentModel.hostCss}` : "");
           warning.hidden = true;
           warning.innerHTML = "";
         }
+      }
+      renderPublishStatus(dock);
+    }
+    function renderPublishStatus(dock) {
+      const statusBar = dock?.querySelector?.(".im-native-publish-status");
+      if (!statusBar) return;
+      const st = lastPublishUiState;
+      if (!st || !st.siteConfirmedPublish) {
+        statusBar.hidden = true;
+        statusBar.removeAttribute?.("data-publish-status");
+        statusBar.removeAttribute?.("data-entered-editor");
+        statusBar.removeAttribute?.("data-clicked-native");
+        statusBar.removeAttribute?.("data-is-top-level");
+        statusBar.removeAttribute?.("data-target-rpid");
+        statusBar.innerHTML = "";
+        return;
+      }
+      const phase = String(st.siteConfirmedPublish);
+      const reason = String(st.reason || "").trim();
+      statusBar.hidden = false;
+      statusBar.setAttribute?.("data-publish-status", phase);
+      statusBar.setAttribute?.("data-entered-editor", st.enteredEditor ? "1" : "0");
+      statusBar.setAttribute?.("data-clicked-native", st.clickedNativeAction ? "1" : "0");
+      statusBar.setAttribute?.("data-is-top-level", st.isTopLevel ? "1" : "0");
+      statusBar.setAttribute?.("data-target-rpid", String(st.targetRpid || ""));
+      let msg = "";
+      let showRetry = false;
+      if (phase === "confirmed") {
+        msg = st.isTopLevel ? "原站已确认发表顶层评论" : "原站已确认发表回复";
+      } else if (phase === "pending") {
+        msg = "已委托原站提交，等待原站确认结果";
+      } else if (phase === "rejected") {
+        msg = `原站拒绝本次发表${reason ? `（${reason}）` : ""}，未发布`;
+        showRetry = true;
+      } else if (phase === "failed") {
+        msg = `评论提交失败${reason ? `（${reason}）` : ""}，未发布`;
+        showRetry = true;
+      } else if (phase === "blocked") {
+        msg = `已暂停皮肤内发送${reason ? `（${reason}）` : ""}，未触发原站写入`;
+      } else {
+        msg = "正在等待原站反馈";
+      }
+      statusBar.innerHTML = "";
+      const textSpan = doc.createElement("span");
+      textSpan.textContent = msg;
+      statusBar.append(textSpan);
+      if (showRetry) {
+        const retryBtn = doc.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "im-publish-retry-btn";
+        retryBtn.setAttribute("data-act", "publish-retry");
+        retryBtn.textContent = "重试发送";
+        statusBar.append(retryBtn);
+      }
+    }
+    function setPublishStatus(result) {
+      lastPublishUiState = result ? { ...result } : null;
+      if (mounted) {
+        renderPublishStatus(mounted.dock);
       }
     }
     function emitTargetChange(eventType, detail = {}) {
@@ -8497,7 +8669,7 @@ ${currentModel.hostCss}` : "");
         if (anchor && origParent) origParent.insertBefore(anchor, host);
         const dock = doc.createElement("div");
         dock.className = "im-native-comment-dock";
-        dock.innerHTML = '<div class="im-native-comment-caption"><span>评论到当前视频</span><button type="button" class="im-cancel-reply" hidden>取消回复</button><button type="button" class="im-native-comment-fallback">原版评论</button></div><div class="im-reply-preview" hidden></div><div class="im-native-comment-warning" role="alert" hidden></div><div class="im-native-comment-slot"></div>';
+        dock.innerHTML = '<div class="im-native-comment-caption"><span>评论到当前视频</span><button type="button" class="im-cancel-reply" hidden>取消回复</button><button type="button" class="im-native-comment-fallback">原版评论</button></div><div class="im-reply-preview" hidden></div><div class="im-native-comment-warning" role="alert" hidden></div><div class="im-native-publish-status" role="status" hidden></div><div class="im-native-comment-slot"></div>';
         panel.append(dock);
         dock.querySelector(".im-native-comment-slot").append(host);
         panel.classList?.add?.("im-has-native-editor");
@@ -8513,14 +8685,16 @@ ${currentModel.hostCss}` : "");
           styles: /* @__PURE__ */ new Set(),
           attrs: /* @__PURE__ */ new Map(),
           nodes: /* @__PURE__ */ new Set(),
-          guardedRoots: /* @__PURE__ */ new WeakSet()
+          guardedRoots: /* @__PURE__ */ new WeakSet(),
+          observedStatusEls: /* @__PURE__ */ new WeakSet()
         };
         lastParentReplaced = false;
         const cancelBtn = dock.querySelector(".im-cancel-reply");
         const fallbackBtn = dock.querySelector(".im-native-comment-fallback");
         addTrackedListener(editorListeners, cancelBtn, "click", (e) => {
           e.preventDefault();
-          cancelReply();
+          if (typeof onCancelReply === "function") onCancelReply();
+          else cancelReply();
         });
         addTrackedListener(editorListeners, fallbackBtn, "click", (e) => {
           e.preventDefault();
@@ -8533,6 +8707,12 @@ ${currentModel.hostCss}` : "");
             e.preventDefault();
             release({ reason: "cancel-unconfirmed-fallback" });
             onNativeFallback?.("cancel-unconfirmed-fallback");
+            return;
+          }
+          const retryBtn = e.target?.closest?.('[data-act="publish-retry"]');
+          if (retryBtn) {
+            e.preventDefault();
+            onPublishRetry?.();
           }
         });
         attachPublishGuardToRoot(dock);
@@ -8554,8 +8734,10 @@ ${currentModel.hostCss}` : "");
         return { ok: true, reused: true, delegatedCount: 0, activeReply, nativeState: curState };
       }
       const prevReply = activeReply;
+      lastPublishUiState = null;
       clearTrackedListeners(replyListeners);
       clearReplyAttributes(mounted.host);
+      pruneDisconnectedEditorListeners();
       mounted.host.setAttribute("data-bilishu-reply", "1");
       mounted.host.setAttribute("data-dingbili-reply", "1");
       if (threadContainer?.setAttribute) {
@@ -8626,8 +8808,10 @@ ${currentModel.hostCss}` : "");
       }
       const prevReply = activeReply;
       activeReply = null;
+      lastPublishUiState = null;
       clearTrackedListeners(replyListeners);
       clearReplyAttributes(mounted.host);
+      pruneDisconnectedEditorListeners();
       let delegated = 0;
       let mechanism = "none";
       if (before.nativeCancelBtn?.isConnected) {
@@ -8645,6 +8829,7 @@ ${currentModel.hostCss}` : "");
         }
       }
       const after = inspectNativeReplyState(mounted.host, { deepAll });
+      pruneDisconnectedEditorListeners();
       if (before.hasActiveTarget && !after.hasActiveTarget) {
         cancelConfirmed = true;
         cancelUnconfirmed = false;
@@ -8764,6 +8949,7 @@ ${currentModel.hostCss}` : "");
       clearTrackedListeners(replyListeners);
       clearTrackedListeners(editorListeners);
       targetChangeListeners.clear();
+      lastPublishUiState = null;
       if (!mounted) {
         activeReply = null;
         cancelConfirmed = false;
@@ -8886,14 +9072,2401 @@ ${currentModel.hostCss}` : "");
       cancelReply,
       confirmReplyTarget,
       subscribeTargetChange,
+      setPublishStatus,
       release,
       getState,
       inspectNativeState: () => inspectNativeReplyState(mounted?.host || null, { deepAll })
     });
   }
 
+  // src/sites/bilibili/comments-manager.js
+  var PAGINATION_STATUSES = Object.freeze(["idle", "loading", "done", "error", "timeout"]);
+  var PUBLISH_STATUSES = Object.freeze(["confirmed", "pending", "failed", "rejected", "blocked"]);
+  var IDENTITY_CONFIDENCE = Object.freeze(["rpid", "host-only", "ambiguous"]);
+  var DEFAULT_PAGINATION_TIMEOUT_MS = 5e3;
+  var DEFAULT_PUBLISH_TIMEOUT_MS = 5e3;
+  var ROOT_COMMENT_SELECTOR = "bili-comment-renderer, .reply-item";
+  var SUB_COMMENT_SELECTOR = "bili-comment-reply-renderer, .sub-reply-item";
+  var THREAD_CONTAINER_SELECTOR = "bili-comment-thread-renderer, .reply-item";
+  var SHELL_IGNORE_SELECTOR = ".im-chat-panel, .dingbili-theme-shell";
+  var ROOT_CONTROL_SELECTOR = "[data-load-more-root], .load-more-comments, #continuations button, #continuations bili-text-button, .bottom-page .next, .reply-page-root .next";
+  var SUB_CONTROL_SELECTOR = "#view-more bili-text-button, #view-more button, .view-more .view-more-btn, [data-load-more-sub], #pagination-body bili-text-button, #pagination-body button, .reply-page .next";
+  var globalHostIdMap = /* @__PURE__ */ new WeakMap();
+  var globalHostIdSeq = 0;
+  function defaultDeepQueryAll(selector, root) {
+    const out = [];
+    if (!root?.querySelectorAll) return out;
+    for (const el of root.querySelectorAll(selector)) out.push(el);
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot) out.push(...defaultDeepQueryAll(selector, el.shadowRoot));
+    }
+    return out;
+  }
+  function getStableHostId(element) {
+    if (!element || typeof element !== "object") return "";
+    let id = globalHostIdMap.get(element);
+    if (!id) {
+      globalHostIdSeq += 1;
+      id = `host-${globalHostIdSeq}`;
+      globalHostIdMap.set(element, id);
+    }
+    return id;
+  }
+  function safeCommentImage(src) {
+    const raw = String(src || "").trim();
+    if (!raw) return "";
+    if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)(;|,)/i.test(raw)) {
+      return raw;
+    }
+    return safeImage(raw);
+  }
+  function isElementVisibleAndEnabled(el) {
+    if (!el || el.isConnected === false || el.hidden || el.disabled) return false;
+    if (el.hasAttribute?.("disabled") || el.getAttribute?.("aria-disabled") === "true") return false;
+    if (el.getAttribute?.("aria-hidden") === "true") return false;
+    if (el.classList?.contains?.("disabled")) return false;
+    if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
+    return true;
+  }
+  function isInsideShell(el) {
+    if (!el?.closest) return false;
+    if (el.closest("bili-comments, .im-native-comment-slot")) return false;
+    return Boolean(el.closest(SHELL_IGNORE_SELECTOR));
+  }
+  function isInsideThread(el) {
+    let cur = el;
+    while (cur) {
+      if (cur.matches?.("bili-comment-thread-renderer, #replies, .sub-reply-list")) return true;
+      cur = cur.parentElement || cur.getRootNode?.()?.host || null;
+    }
+    return false;
+  }
+  function findOwningThreadContainer(el) {
+    let cur = el;
+    while (cur) {
+      if (cur.matches?.(THREAD_CONTAINER_SELECTOR)) return cur;
+      cur = cur.parentElement || cur.getRootNode?.()?.host || null;
+    }
+    return el || null;
+  }
+  function isEmojiImgNode(node) {
+    if (!node || node.tagName !== "IMG") return false;
+    const alt = String(node.getAttribute?.("alt") || "").trim();
+    if (node.classList?.contains?.("emoji") || node.hasAttribute?.("data-emoji")) return true;
+    if (/^\[[^[\]\s]{1,20}\]$/.test(alt)) return true;
+    const src = String(node.getAttribute?.("src") || node.src || "");
+    if (/\/bfs\/emote\//i.test(src)) return true;
+    return false;
+  }
+  function walkBodyTextAndEmojis(node, outText, outEmojis) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      const val = String(node.textContent || "");
+      outText.push(val);
+      const matches = val.match(/\[[^[\]\s]{1,20}\]/g);
+      if (matches) {
+        for (const token of matches) outEmojis.push(token);
+      }
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (node.tagName === "IMG") {
+      const alt = String(node.getAttribute?.("alt") || "").trim();
+      if (alt) {
+        outText.push(alt);
+        if (isEmojiImgNode(node)) {
+          outEmojis.push(alt);
+        }
+      }
+      return;
+    }
+    if (node.tagName === "BR") {
+      outText.push("\n");
+      return;
+    }
+    if (node.hasAttribute?.("data-emoji") && (!node.childNodes || node.childNodes.length === 0)) {
+      const token = String(node.getAttribute("data-emoji") || node.textContent || "").trim();
+      if (token) {
+        outText.push(token);
+        outEmojis.push(token);
+      }
+      return;
+    }
+    const root = node.shadowRoot || node;
+    const children = root.childNodes || [];
+    if (children.length === 0) {
+      const val = String(node.textContent || "");
+      if (val) {
+        outText.push(val);
+        const matches = val.match(/\[[^[\]\s]{1,20}\]/g);
+        if (matches) {
+          for (const token of matches) outEmojis.push(token);
+        }
+      }
+      return;
+    }
+    for (const child of children) {
+      walkBodyTextAndEmojis(child, outText, outEmojis);
+    }
+  }
+  function extractEmojiTokens(bodyElement, fallbackText = "") {
+    const textParts = [];
+    const emojiTokens = [];
+    if (bodyElement) {
+      walkBodyTextAndEmojis(bodyElement, textParts, emojiTokens);
+    } else if (fallbackText) {
+      const raw = String(fallbackText);
+      textParts.push(raw);
+      const matches = raw.match(/\[[^[\]\s]{1,20}\]/g);
+      if (matches) {
+        for (const token of matches) emojiTokens.push(token);
+      }
+    }
+    return {
+      text: textParts.join("").trim(),
+      emojis: emojiTokens
+    };
+  }
+  function extractCommentImages(commentEl, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!commentEl) return [];
+    const root = commentEl.shadowRoot || commentEl;
+    const seen = /* @__PURE__ */ new Set();
+    const images = [];
+    const pushImg = (img) => {
+      if (!img || isEmojiImgNode(img)) return;
+      if (img.closest?.("#user-avatar, .user-avatar, .sub-user-avatar")) return;
+      if (commentEl.matches?.(".reply-item") && img.closest?.(".sub-reply-list, .sub-reply-item")) return;
+      const url = safeCommentImage(img.getAttribute?.("src") || img.src || img.getAttribute?.("data-src") || "");
+      if (url && !seen.has(url)) {
+        seen.add(url);
+        images.push(url);
+      }
+    };
+    for (const picHost of deepQueryAll(
+      "bili-comment-pictures-renderer, .comment-pictures, .reply-pictures, [data-comment-pictures]",
+      root
+    )) {
+      if (commentEl.matches?.(".reply-item") && picHost.closest?.(".sub-reply-list, .sub-reply-item")) continue;
+      for (const img of deepQueryAll("img", picHost.shadowRoot || picHost)) {
+        pushImg(img);
+      }
+    }
+    for (const img of deepQueryAll("img[data-comment-image], img.comment-image, img.reply-image", root)) {
+      pushImg(img);
+    }
+    return images;
+  }
+  function parseHistoricalQuote(rawText = "", explicitQuoteText = "") {
+    const text2 = String(rawText || "").trim();
+    const domQuote = String(explicitQuoteText || "").trim();
+    const match = text2.match(/^(回复\s*@?([^:：\n]+?)\s*[:：])\s*([\s\S]*)$/);
+    if (!match && !domQuote) return null;
+    if (match) {
+      const rawPrefix = match[1];
+      const targetName = match[2].trim();
+      const bodyText = match[3].trim();
+      return {
+        rawPrefix,
+        targetName,
+        bodyText,
+        quoteText: domQuote || rawPrefix,
+        explicitDomQuote: Boolean(domQuote)
+      };
+    }
+    const domMatch = domQuote.match(/^回复\s*@?([^:：\n]+?)(?:\s*[:：]|$)/);
+    return {
+      rawPrefix: domQuote,
+      targetName: domMatch ? domMatch[1].trim() : "",
+      bodyText: text2,
+      quoteText: domQuote,
+      explicitDomQuote: true
+    };
+  }
+  function buildCommentKey({
+    videoId: videoId2 = "",
+    level = "root",
+    rpid = "",
+    rootRpid = "",
+    rootKey = "",
+    hostId = "",
+    floorIndex = 0,
+    replyIndex = 0
+  } = {}) {
+    const v = String(videoId2 || "").trim() || "unknown-video";
+    const cleanRpid = String(rpid || "").trim();
+    const cleanHostId = String(hostId || "").trim();
+    if (level !== "sub") {
+      if (cleanRpid) return `${v}:root:rpid:${cleanRpid}`;
+      if (cleanHostId) return `${v}:root:host:${cleanHostId}`;
+      return `${v}:root:pos:${floorIndex}`;
+    }
+    const cleanRootRpid = String(rootRpid || "").trim();
+    let rootPart = "";
+    if (cleanRootRpid) {
+      rootPart = `rpid:${cleanRootRpid}`;
+    } else if (rootKey) {
+      const prefix = `${v}:root:`;
+      rootPart = String(rootKey).startsWith(prefix) ? String(rootKey).slice(prefix.length) : String(rootKey);
+    } else {
+      rootPart = `floor:${floorIndex}`;
+    }
+    if (cleanRpid) return `${v}:sub:${rootPart}:rpid:${cleanRpid}`;
+    if (cleanHostId) return `${v}:sub:${rootPart}:host:${cleanHostId}`;
+    return `${v}:sub:${rootPart}:pos:${replyIndex}`;
+  }
+  function formatPaginationLabel(paginationState, { unit = "条", includeStatus = false } = {}) {
+    const loaded = Math.max(0, Number(paginationState?.loadedCount) || 0);
+    const hasKnownTotal = typeof paginationState?.knownTotal === "number" && Number.isFinite(paginationState.knownTotal) && paginationState.knownTotal >= 0;
+    const base = hasKnownTotal ? `已加载 ${loaded} / ${paginationState.knownTotal} ${unit}` : `已加载 ${loaded} ${unit}`;
+    if (!includeStatus) return base;
+    const statusText = formatPaginationStatus(paginationState);
+    return statusText ? `${base}（${statusText}）` : base;
+  }
+  function formatPaginationStatus(paginationState) {
+    const status = paginationState?.status || "idle";
+    if (status === "loading") return "加载中…";
+    if (status === "done") return "已加载全部";
+    if (status === "timeout") return "加载超时，可重试";
+    if (status === "error") return paginationState?.errorReason ? `加载失败：${paginationState.errorReason}` : "加载失败，可重试";
+    return "";
+  }
+  function readOwnAttr(el, names) {
+    if (!el?.getAttribute) return "";
+    for (const name of names) {
+      const v = el.getAttribute(name);
+      if (v != null && String(v).trim() !== "") return String(v).trim();
+    }
+    return "";
+  }
+  function parseNonNegativeInt(raw) {
+    if (raw == null || raw === "") return null;
+    if (typeof raw === "number") {
+      return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : null;
+    }
+    const str = String(raw).trim();
+    if (!str) return null;
+    if (/^\d[\d,]*$/.test(str)) {
+      const n = Number(str.replace(/,/g, ""));
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+    }
+    return null;
+  }
+  function findOwnReplyButton(commentEl, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!commentEl) return null;
+    const root = commentEl.shadowRoot || commentEl;
+    const isLegacyRoot = Boolean(commentEl.matches?.(".reply-item"));
+    const filterOwn = (el) => {
+      if (!el || !isElementVisibleAndEnabled(el)) return false;
+      if (isInsideShell(el)) return false;
+      if (isLegacyRoot && el.closest?.(".sub-reply-list, .sub-reply-item")) return false;
+      if (commentEl.tagName === "BILI-COMMENT-RENDERER") {
+        let cur = el;
+        while (cur && cur !== root && cur !== commentEl) {
+          if (cur.tagName === "BILI-COMMENT-REPLY-RENDERER") return false;
+          cur = cur.parentElement || cur.getRootNode?.()?.host || null;
+        }
+      }
+      return true;
+    };
+    const explicit = deepQueryAll('[data-reply-btn], [data-action="reply"], #reply button, #reply bili-text-button, .reply-btn', root).find(
+      (el) => filterOwn(el)
+    );
+    if (explicit) return explicit;
+    const byText = deepQueryAll("button, bili-text-button, #reply", root).find(
+      (el) => filterOwn(el) && String(el.textContent || "").trim() === "回复"
+    );
+    return byText || null;
+  }
+  function queryFirstOwn(commentEl, selector, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!commentEl) return null;
+    const root = commentEl.shadowRoot || commentEl;
+    const isLegacyRoot = Boolean(commentEl.matches?.(".reply-item"));
+    const candidates = deepQueryAll(selector, root);
+    for (const el of candidates) {
+      if (isInsideShell(el)) continue;
+      if (isLegacyRoot && el.closest?.(".sub-reply-list, .sub-reply-item")) continue;
+      return el;
+    }
+    return null;
+  }
+  function findRootPaginationControl(host, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!host) return null;
+    const root = host.shadowRoot || host;
+    const candidates = deepQueryAll(ROOT_CONTROL_SELECTOR, root);
+    for (const el of candidates) {
+      if (isInsideShell(el) || !isElementVisibleAndEnabled(el)) continue;
+      if (isInsideThread(el)) continue;
+      const text2 = String(el.textContent || "").trim();
+      if (el.hasAttribute?.("data-load-more-root") || el.classList?.contains?.("load-more-comments") || el.classList?.contains?.("next") || /^(加载更多|查看更多|更多评论|下一页|下页)/.test(text2)) {
+        return el;
+      }
+    }
+    return null;
+  }
+  function findSubPaginationControl(threadContainer, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!threadContainer) return null;
+    const root = threadContainer.shadowRoot || threadContainer;
+    const candidates = deepQueryAll(SUB_CONTROL_SELECTOR, root);
+    for (const el of candidates) {
+      if (isInsideShell(el) || !isElementVisibleAndEnabled(el)) continue;
+      const text2 = String(el.textContent || "").trim();
+      if (el.hasAttribute?.("data-load-more-sub") || el.closest?.("#view-more, .view-more") || /^(下一页|下页|查看更多|展开更多|加载更多|共\s*[\d,]+\s*条回复)/.test(text2)) {
+        return el;
+      }
+    }
+    return null;
+  }
+  function readRootHostMeta(host, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!host) {
+      return {
+        knownTotal: null,
+        hasMore: null,
+        control: null,
+        hasEndHint: false,
+        errorReason: ""
+      };
+    }
+    const root = host.shadowRoot || host;
+    let knownTotal = parseNonNegativeInt(
+      readOwnAttr(host, ["data-total-count", "data-comment-total", "data-root-total"])
+    );
+    if (knownTotal === null) {
+      const countEl = deepQueryAll(
+        "bili-comments-header-renderer #count, #comment-count, .total-reply, [data-comment-count]",
+        root
+      ).find((el) => !isInsideShell(el));
+      if (countEl) {
+        const attrCount = parseNonNegativeInt(countEl.getAttribute?.("data-comment-count"));
+        if (attrCount !== null) {
+          knownTotal = attrCount;
+        } else {
+          const txt = String(countEl.textContent || "").trim();
+          const m = txt.match(/(?:共\s*)?([\d,]+)(?:\s*条评论)?/);
+          if (m && !/[万亿kKmM+]/.test(txt)) {
+            knownTotal = parseNonNegativeInt(m[1]);
+          }
+        }
+      }
+    }
+    const control = findRootPaginationControl(host, { deepQueryAll });
+    const explicitHasMore = readOwnAttr(host, ["data-has-more", "data-root-has-more"]);
+    const explicitNoMore = readOwnAttr(host, ["data-no-more", "data-comments-end"]);
+    let hasEndHint = explicitHasMore === "false" || explicitHasMore === "0" || explicitNoMore === "1" || explicitNoMore === "true";
+    if (!hasEndHint) {
+      const endEl = deepQueryAll('[data-comments-end="1"], .reply-end, #end, #continuations div, #continuations span, #continuations p, div, span, p', root).find(
+        (el) => {
+          if (isInsideShell(el) || el.hidden || el.style?.display === "none") return false;
+          if (isInsideThread(el)) return false;
+          if (el.getAttribute?.("data-comments-end") === "1" || el.classList?.contains?.("reply-end")) return true;
+          if ((el.children?.length || 0) === 0) {
+            const t = String(el.textContent || "").trim();
+            return t === "没有更多评论" || t === "没有更多了";
+          }
+          return false;
+        }
+      );
+      hasEndHint = Boolean(endEl);
+    }
+    let errorReason = readOwnAttr(host, ["data-comments-error", "data-root-error"]);
+    if (!errorReason) {
+      const errEl = deepQueryAll("[data-comments-error], .comment-load-error, .comments-error", root).find(
+        (el) => !isInsideShell(el) && !isInsideThread(el) && !el.hidden && el.style?.display !== "none"
+      );
+      if (errEl) {
+        errorReason = errEl.getAttribute?.("data-comments-error") || String(errEl.textContent || "").trim() || "host-error";
+      }
+    }
+    let hasMore = null;
+    if (hasEndHint) {
+      hasMore = false;
+    } else if (explicitHasMore === "true" || explicitHasMore === "1" || Boolean(control)) {
+      hasMore = true;
+    } else if (knownTotal === 0) {
+      hasMore = false;
+    }
+    return {
+      knownTotal,
+      hasMore,
+      control,
+      hasEndHint,
+      errorReason
+    };
+  }
+  function readSubFloorMeta(threadContainer, subCount, { deepQueryAll = defaultDeepQueryAll } = {}) {
+    if (!threadContainer) {
+      return {
+        knownTotal: null,
+        hasMore: false,
+        control: null,
+        hasEndHint: false,
+        errorReason: ""
+      };
+    }
+    const root = threadContainer.shadowRoot || threadContainer;
+    let knownTotal = parseNonNegativeInt(readOwnAttr(threadContainer, ["data-reply-total", "data-total-replies"]));
+    if (knownTotal === null) {
+      const viewMore = deepQueryAll("#view-more, .view-more, [data-reply-total]", root).find((el) => !isInsideShell(el));
+      if (viewMore) {
+        const attrVal = parseNonNegativeInt(viewMore.getAttribute?.("data-reply-total"));
+        if (attrVal !== null) {
+          knownTotal = attrVal;
+        } else {
+          const m = String(viewMore.textContent || "").match(/共\s*([\d,]+)\s*条回复/);
+          if (m) knownTotal = parseNonNegativeInt(m[1]);
+        }
+      }
+    }
+    const control = findSubPaginationControl(threadContainer, { deepQueryAll });
+    const explicitHasMore = readOwnAttr(threadContainer, ["data-sub-has-more", "data-has-more-replies"]);
+    const explicitNoMore = readOwnAttr(threadContainer, ["data-no-more-replies", "data-sub-end"]);
+    let hasEndHint = explicitHasMore === "false" || explicitHasMore === "0" || explicitNoMore === "1" || explicitNoMore === "true";
+    if (!hasEndHint) {
+      const endEl = deepQueryAll('[data-sub-end="1"], .sub-reply-end, #replies div, #replies span', root).find((el) => {
+        if (isInsideShell(el) || el.hidden || el.style?.display === "none") return false;
+        if (el.getAttribute?.("data-sub-end") === "1" || el.classList?.contains?.("sub-reply-end")) return true;
+        if ((el.children?.length || 0) === 0 && String(el.textContent || "").trim() === "没有更多回复") return true;
+        return false;
+      });
+      hasEndHint = Boolean(endEl);
+    }
+    let errorReason = readOwnAttr(threadContainer, ["data-sub-error", "data-replies-error"]);
+    if (!errorReason) {
+      const errEl = deepQueryAll("[data-sub-error], .sub-reply-error, .reply-load-error", root).find(
+        (el) => !isInsideShell(el) && !el.hidden && el.style?.display !== "none"
+      );
+      if (errEl) {
+        errorReason = errEl.getAttribute?.("data-sub-error") || String(errEl.textContent || "").trim() || "sub-host-error";
+      }
+    }
+    let hasMore = null;
+    if (hasEndHint) {
+      hasMore = false;
+    } else if (explicitHasMore === "true" || explicitHasMore === "1" || Boolean(control)) {
+      hasMore = true;
+    } else if (knownTotal !== null) {
+      hasMore = subCount < knownTotal;
+    } else {
+      hasMore = false;
+    }
+    return {
+      knownTotal,
+      hasMore,
+      control,
+      hasEndHint,
+      errorReason
+    };
+  }
+  function extractSingleCommentElement(el, {
+    videoId: videoId2 = "",
+    isRoot = true,
+    floorIndex = 0,
+    replyIndex = null,
+    rootRpid = "",
+    rootKey = "",
+    threadContainer = null,
+    deepQueryAll = defaultDeepQueryAll,
+    getHostId = getStableHostId
+  } = {}) {
+    if (!el || isInsideShell(el)) return null;
+    const nameEl = queryFirstOwn(el, "#user-name, .user-name, .sub-user-name", { deepQueryAll });
+    const authorName = String(nameEl?.textContent || "").trim();
+    const bodyEl = queryFirstOwn(el, "#contents, #content, .reply-content, .sub-reply-content", { deepQueryAll });
+    const quoteEl = queryFirstOwn(el, "[data-historical-quote], .historical-quote, .reply-quote, blockquote", { deepQueryAll });
+    const images = extractCommentImages(el, { deepQueryAll });
+    const { text: rawBodyText, emojis } = extractEmojiTokens(bodyEl);
+    if (!authorName || !rawBodyText && images.length === 0) {
+      return null;
+    }
+    const contentText = rawBodyText || "[图片]";
+    const explicitQuoteText = quoteEl && !bodyEl?.contains?.(quoteEl) ? String(quoteEl.textContent || "").trim() : "";
+    const historicalQuote = parseHistoricalQuote(rawBodyText, explicitQuoteText);
+    const bodyText = historicalQuote ? historicalQuote.bodyText : contentText;
+    const container = threadContainer || findOwningThreadContainer(el);
+    let rpid = readOwnAttr(el, ["rpid", "data-rpid", "data-id"]);
+    if (!rpid && isRoot && container && container !== el) {
+      rpid = readOwnAttr(container, ["rpid", "data-rpid", "data-root-rpid"]);
+    }
+    const resolvedRootRpid = isRoot ? rpid : readOwnAttr(el, ["data-root-rpid", "root-rpid"]) || String(rootRpid || "").trim();
+    const parentRpid = isRoot ? "" : readOwnAttr(el, ["data-parent-rpid", "parent-rpid", "data-reply-parent-rpid", "data-target-rpid"]);
+    const hostId = getHostId(el);
+    const replyButton = findOwnReplyButton(el, { deepQueryAll });
+    const explicitAmbiguous = el.getAttribute?.("data-ambiguous") === "1" || el.getAttribute?.("data-identity-ambiguous") === "true";
+    let identityConfidence = "ambiguous";
+    if (!explicitAmbiguous) {
+      if (rpid) {
+        identityConfidence = "rpid";
+      } else if (hostId && replyButton) {
+        identityConfidence = "host-only";
+      }
+    }
+    const commentKey = buildCommentKey({
+      videoId: videoId2,
+      level: isRoot ? "root" : "sub",
+      rpid,
+      rootRpid: resolvedRootRpid,
+      rootKey,
+      hostId,
+      floorIndex,
+      replyIndex: replyIndex ?? 0
+    });
+    const avatarContainer = queryFirstOwn(el, "#user-avatar, .user-avatar", { deepQueryAll });
+    const avatarImg = avatarContainer ? queryFirstOwn(avatarContainer, "img", { deepQueryAll }) : null;
+    const profileLink = nameEl?.tagName === "A" ? nameEl : nameEl?.querySelector?.("a") || avatarContainer;
+    const profileHref = String(profileLink?.getAttribute?.("href") || profileLink?.href || "").trim();
+    const handleMatch = profileHref.match(/space\.bilibili\.com\/(\d+)/);
+    const timeEl = queryFirstOwn(el, "#pubdate, .reply-time, .sub-reply-time", { deepQueryAll });
+    return {
+      videoId: String(videoId2 || "").trim(),
+      commentKey,
+      id: commentKey,
+      rpid,
+      rootRpid: resolvedRootRpid,
+      parentRpid,
+      rootKey: isRoot ? commentKey : String(rootKey || ""),
+      floorIndex,
+      replyIndex: isRoot ? null : replyIndex,
+      isRoot,
+      isComment: true,
+      authorName,
+      authorHandle: handleMatch ? handleMatch[1] : "",
+      profileHref,
+      avatar: safeCommentImage(avatarImg?.getAttribute?.("src") || avatarImg?.src || ""),
+      time: String(timeEl?.textContent || "").trim(),
+      contentText,
+      bodyText,
+      images,
+      emojis,
+      historicalQuote,
+      hostElement: el,
+      threadContainer: container,
+      replyButton,
+      hostId,
+      identityConfidence,
+      domConnected: el.isConnected !== false,
+      recycled: false
+    };
+  }
+  function extractCommentRecordsFromHost(host, { videoId: videoId2 = "", deepQueryAll = defaultDeepQueryAll, getHostId = getStableHostId } = {}) {
+    const cleanVideoId = String(videoId2 || "").trim();
+    const roots = [];
+    const subRepliesByRootKey = /* @__PURE__ */ new Map();
+    const allRecords = [];
+    const seenRootKeys = /* @__PURE__ */ new Set();
+    if (!host) {
+      return {
+        videoId: cleanVideoId,
+        roots,
+        subRepliesByRootKey,
+        allRecords,
+        rootMeta: readRootHostMeta(null, { deepQueryAll })
+      };
+    }
+    const scanRoot = host.shadowRoot || host;
+    const rootElements = deepQueryAll(ROOT_COMMENT_SELECTOR, scanRoot);
+    let floorIdx = 0;
+    for (const rootEl of rootElements) {
+      if (isInsideShell(rootEl) || rootEl.matches?.(".sub-reply-item")) continue;
+      const container = findOwningThreadContainer(rootEl);
+      const rootRecord = extractSingleCommentElement(rootEl, {
+        videoId: cleanVideoId,
+        isRoot: true,
+        floorIndex: floorIdx,
+        threadContainer: container,
+        deepQueryAll,
+        getHostId
+      });
+      if (!rootRecord) continue;
+      if (seenRootKeys.has(rootRecord.commentKey)) continue;
+      seenRootKeys.add(rootRecord.commentKey);
+      const subRoot = container?.shadowRoot || container;
+      const subElements = subRoot ? deepQueryAll(SUB_COMMENT_SELECTOR, subRoot) : [];
+      const subList = [];
+      const seenSubKeys = /* @__PURE__ */ new Set();
+      let subIdx = 0;
+      for (const subEl of subElements) {
+        if (isInsideShell(subEl) || subEl === rootEl) continue;
+        const subRecord = extractSingleCommentElement(subEl, {
+          videoId: cleanVideoId,
+          isRoot: false,
+          floorIndex: floorIdx,
+          replyIndex: subIdx,
+          rootRpid: rootRecord.rpid,
+          rootKey: rootRecord.commentKey,
+          threadContainer: container,
+          deepQueryAll,
+          getHostId
+        });
+        if (!subRecord) continue;
+        if (seenSubKeys.has(subRecord.commentKey)) continue;
+        seenSubKeys.add(subRecord.commentKey);
+        subList.push(subRecord);
+        subIdx += 1;
+      }
+      const subMeta = readSubFloorMeta(container, subList.length, { deepQueryAll });
+      rootRecord.subReplies = subList;
+      rootRecord.subMeta = subMeta;
+      roots.push(rootRecord);
+      subRepliesByRootKey.set(rootRecord.commentKey, subList);
+      allRecords.push(rootRecord, ...subList);
+      floorIdx += 1;
+    }
+    const rootMeta = readRootHostMeta(host, { deepQueryAll });
+    if (rootMeta.hasMore === null && rootMeta.knownTotal !== null && roots.length < rootMeta.knownTotal) {
+      rootMeta.hasMore = true;
+    }
+    const replyBtnOwners = /* @__PURE__ */ new Map();
+    for (const rec of allRecords) {
+      if (!rec.replyButton) continue;
+      const owners = replyBtnOwners.get(rec.replyButton) || [];
+      owners.push(rec);
+      replyBtnOwners.set(rec.replyButton, owners);
+    }
+    for (const owners of replyBtnOwners.values()) {
+      if (owners.length > 1) {
+        for (const rec of owners) {
+          if (!rec.rpid) rec.identityConfidence = "ambiguous";
+        }
+      }
+    }
+    return {
+      videoId: cleanVideoId,
+      roots,
+      subRepliesByRootKey,
+      allRecords,
+      rootMeta
+    };
+  }
+  function createInitialPaginationState() {
+    return {
+      status: "idle",
+      loadedCount: 0,
+      knownTotal: null,
+      hasMore: null,
+      pageCount: 0,
+      actionCount: 0,
+      retryCount: 0,
+      errorReason: ""
+    };
+  }
+  function clonePaginationState(state) {
+    if (!state) return createInitialPaginationState();
+    return {
+      status: state.status,
+      loadedCount: state.loadedCount,
+      knownTotal: state.knownTotal,
+      hasMore: state.hasMore,
+      pageCount: state.pageCount,
+      actionCount: state.actionCount,
+      retryCount: state.retryCount,
+      errorReason: state.errorReason
+    };
+  }
+  function cloneCommentRecord(rec) {
+    if (!rec) return null;
+    return {
+      ...rec,
+      images: [...rec.images || []],
+      emojis: [...rec.emojis || []],
+      historicalQuote: rec.historicalQuote ? { ...rec.historicalQuote } : null
+    };
+  }
+  function findNativePublishButton(box, deepQueryAll) {
+    if (!box) return null;
+    const root = box.shadowRoot || box;
+    const explicit = deepQueryAll("#pub button, #pub bili-text-button, [data-pub-btn]", root).find(
+      (el) => !isInsideShell(el) && el.isConnected !== false
+    );
+    if (explicit) return explicit;
+    return deepQueryAll("button, bili-text-button", root).find((el) => {
+      if (isInsideShell(el) || el.isConnected === false) return false;
+      const t = String(el.textContent || "").trim();
+      return t === "发布" || t === "发送";
+    }) || null;
+  }
+  function createCommentsManager({
+    doc = typeof document !== "undefined" ? document : null,
+    win = typeof window !== "undefined" ? window : globalThis,
+    deepQueryAll = defaultDeepQueryAll,
+    editorController = null,
+    defaultTimeoutMs = DEFAULT_PAGINATION_TIMEOUT_MS,
+    publishTimeoutMs = DEFAULT_PUBLISH_TIMEOUT_MS,
+    getHost = null
+  } = {}) {
+    let boundEditorController = editorController || null;
+    let sessionToken = 1;
+    let videoToken = 0;
+    let floorToken = 0;
+    let activeVideoId = "";
+    let activeFloorKey = "";
+    let publishInFlight = false;
+    const videoBuckets = /* @__PURE__ */ new Map();
+    const activeTimers = /* @__PURE__ */ new Set();
+    const activeFlightAborters = /* @__PURE__ */ new Set();
+    const metrics = {
+      scanCount: 0,
+      staleCallbackDiscardCount: 0,
+      dedupHitCount: 0,
+      recycledPreservedCount: 0,
+      publishAttemptCount: 0,
+      publishConfirmedCount: 0,
+      publishBlockedCount: 0,
+      publishFailedCount: 0,
+      publishRejectedCount: 0
+    };
+    function resolveHost(explicitHost = null) {
+      if (explicitHost) return explicitHost;
+      if (typeof getHost === "function") return getHost() || null;
+      return doc?.querySelector?.("bili-comments") || null;
+    }
+    function scheduleTimer(fn, ms) {
+      const setT = win?.setTimeout || globalThis.setTimeout;
+      const clearT = win?.clearTimeout || globalThis.clearTimeout;
+      let id = null;
+      const cancel = () => {
+        if (id !== null) {
+          clearT(id);
+          id = null;
+          activeTimers.delete(cancel);
+        }
+      };
+      id = setT(() => {
+        id = null;
+        activeTimers.delete(cancel);
+        fn();
+      }, ms);
+      activeTimers.add(cancel);
+      return cancel;
+    }
+    function cancelAllTimers() {
+      for (const cancel of [...activeTimers]) {
+        try {
+          cancel();
+        } catch {
+        }
+      }
+      activeTimers.clear();
+    }
+    function abortStaleFlights() {
+      for (const checkAndAbort of [...activeFlightAborters]) {
+        try {
+          checkAndAbort();
+        } catch {
+        }
+      }
+    }
+    function createVideoBucket(videoId2) {
+      return {
+        videoId: videoId2,
+        rootOrder: [],
+        rootsByKey: /* @__PURE__ */ new Map(),
+        subOrderByRoot: /* @__PURE__ */ new Map(),
+        subsByKey: /* @__PURE__ */ new Map(),
+        allByKey: /* @__PURE__ */ new Map(),
+        mainPagination: createInitialPaginationState(),
+        subPagination: /* @__PURE__ */ new Map(),
+        inFlightMain: null,
+        inFlightSub: /* @__PURE__ */ new Map(),
+        activeReplyTarget: null,
+        draftText: "",
+        lastPublishResult: null,
+        rootHadControl: false,
+        subHadControl: /* @__PURE__ */ new Set()
+      };
+    }
+    function getOrCreateBucket(videoId2) {
+      const key = String(videoId2 || activeVideoId || "").trim();
+      if (!key) return null;
+      let bucket = videoBuckets.get(key);
+      if (!bucket) {
+        bucket = createVideoBucket(key);
+        videoBuckets.set(key, bucket);
+      }
+      return bucket;
+    }
+    function getBucket(videoId2 = activeVideoId) {
+      const key = String(videoId2 || activeVideoId || "").trim();
+      return key ? videoBuckets.get(key) || null : null;
+    }
+    function getTokens() {
+      return {
+        sessionToken,
+        videoToken,
+        floorToken,
+        activeVideoId,
+        activeFloorKey
+      };
+    }
+    function isTokenCurrent(expected = {}) {
+      if (expected.sessionToken !== void 0 && expected.sessionToken !== sessionToken) return false;
+      if (expected.videoToken !== void 0 && expected.videoToken !== videoToken) return false;
+      if (expected.floorToken !== void 0 && expected.floorToken !== floorToken) return false;
+      if (expected.videoId !== void 0 && String(expected.videoId).trim() !== activeVideoId) return false;
+      return true;
+    }
+    function isStale(reqSessionToken, reqVideoToken, reqFloorToken = void 0) {
+      if (reqSessionToken !== sessionToken) return true;
+      if (reqVideoToken !== videoToken) return true;
+      if (reqFloorToken !== void 0 && reqFloorToken !== floorToken) return true;
+      return false;
+    }
+    function clearHostReplyMarkers(host) {
+      if (!host) return;
+      for (const attr of HOST_REPLY_ATTRS) host.removeAttribute?.(attr);
+      const root = host.shadowRoot || host;
+      for (const attr of THREAD_REPLY_ATTRS) {
+        for (const el of deepQueryAll(`[${attr}]`, root)) {
+          el.removeAttribute?.(attr);
+        }
+      }
+    }
+    function setActiveVideo(nextVideoId, { editorController: ctrl = null, preserveCache = true } = {}) {
+      const cleanId = String(nextVideoId || "").trim();
+      if (cleanId && cleanId === activeVideoId && videoToken > 0) {
+        return { changed: false, ...getTokens() };
+      }
+      const prevBucket = getBucket(activeVideoId);
+      if (prevBucket) {
+        prevBucket.activeReplyTarget = null;
+        prevBucket.inFlightMain = null;
+        prevBucket.inFlightSub.clear();
+        if (prevBucket.mainPagination.status === "loading") {
+          prevBucket.mainPagination.status = "idle";
+        }
+        for (const subPg of prevBucket.subPagination.values()) {
+          if (subPg.status === "loading") subPg.status = "idle";
+        }
+      }
+      const activeCtrl = ctrl || boundEditorController;
+      if (activeCtrl) {
+        try {
+          const st = activeCtrl.getState?.();
+          if (st?.borrowed && (st?.activeReply || st?.nativeState?.hasActiveTarget)) {
+            activeCtrl.cancelReply?.();
+          }
+        } catch {
+        }
+      }
+      const host = resolveHost();
+      if (host && activeVideoId && cleanId !== activeVideoId) {
+        clearHostReplyMarkers(host);
+      }
+      publishInFlight = false;
+      videoToken += 1;
+      floorToken += 1;
+      activeVideoId = cleanId;
+      activeFloorKey = "";
+      abortStaleFlights();
+      cancelAllTimers();
+      if (cleanId) {
+        if (!preserveCache || !videoBuckets.has(cleanId)) {
+          videoBuckets.set(cleanId, createVideoBucket(cleanId));
+        }
+      }
+      return { changed: true, ...getTokens() };
+    }
+    function resetSession({ editorController: ctrl = null, clearCache = true, releaseEditor = false } = {}) {
+      const activeCtrl = ctrl || boundEditorController;
+      if (activeCtrl) {
+        try {
+          if (releaseEditor) {
+            activeCtrl.release?.({ reason: "comments-session-reset" });
+          } else if (activeCtrl.getState?.()?.borrowed) {
+            activeCtrl.cancelReply?.();
+          }
+        } catch {
+        }
+      }
+      const host = resolveHost();
+      if (host) clearHostReplyMarkers(host);
+      publishInFlight = false;
+      sessionToken += 1;
+      videoToken += 1;
+      floorToken += 1;
+      activeVideoId = "";
+      activeFloorKey = "";
+      abortStaleFlights();
+      cancelAllTimers();
+      if (clearCache) {
+        videoBuckets.clear();
+      } else {
+        for (const bucket of videoBuckets.values()) {
+          bucket.activeReplyTarget = null;
+          bucket.inFlightMain = null;
+          bucket.inFlightSub.clear();
+        }
+      }
+      return getTokens();
+    }
+    function resetPreviousFloorLoading(prevFloorKey) {
+      if (!prevFloorKey) return;
+      const bucket = getBucket(activeVideoId);
+      if (!bucket) return;
+      const subPg = bucket.subPagination.get(prevFloorKey);
+      if (subPg && subPg.status === "loading") {
+        subPg.status = "idle";
+      }
+      bucket.inFlightSub.delete(prevFloorKey);
+    }
+    function setActiveFloor(commentKey) {
+      const cleanKey = String(commentKey || "").trim();
+      const prevKey = activeFloorKey;
+      floorToken += 1;
+      activeFloorKey = cleanKey;
+      abortStaleFlights();
+      if (prevKey && prevKey !== cleanKey) resetPreviousFloorLoading(prevKey);
+      return getTokens();
+    }
+    function leaveFloor() {
+      const prevKey = activeFloorKey;
+      floorToken += 1;
+      activeFloorKey = "";
+      abortStaleFlights();
+      resetPreviousFloorLoading(prevKey);
+      return getTokens();
+    }
+    function bindEditorController(controller) {
+      boundEditorController = controller || null;
+    }
+    function guardAsyncCallback(fn, tokens = null) {
+      const captured = tokens ? {
+        sessionToken: tokens.sessionToken ?? sessionToken,
+        videoToken: tokens.videoToken ?? videoToken,
+        floorToken: tokens.floorToken
+      } : { sessionToken, videoToken };
+      return (...args) => {
+        if (isStale(captured.sessionToken, captured.videoToken, captured.floorToken)) {
+          metrics.staleCallbackDiscardCount += 1;
+          return { stale: true, applied: false, value: void 0 };
+        }
+        const value = typeof fn === "function" ? fn(...args) : void 0;
+        return { stale: false, applied: true, value };
+      };
+    }
+    async function runGuardedAsync(asyncFn, { scope = "video" } = {}) {
+      const reqSessionToken = sessionToken;
+      const reqVideoToken = videoToken;
+      const reqFloorToken = scope === "floor" ? floorToken : void 0;
+      try {
+        const value = await asyncFn({
+          sessionToken: reqSessionToken,
+          videoToken: reqVideoToken,
+          floorToken: reqFloorToken,
+          isCurrent: () => !isStale(reqSessionToken, reqVideoToken, reqFloorToken)
+        });
+        if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+          metrics.staleCallbackDiscardCount += 1;
+          return { ok: false, stale: true, discarded: true, value: void 0 };
+        }
+        return { ok: true, stale: false, discarded: false, value };
+      } catch (err) {
+        if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+          metrics.staleCallbackDiscardCount += 1;
+          return { ok: false, stale: true, discarded: true, error: null };
+        }
+        return { ok: false, stale: false, discarded: false, error: err };
+      }
+    }
+    function ensureSubPagination(bucket, rootKey) {
+      let st = bucket.subPagination.get(rootKey);
+      if (!st) {
+        st = createInitialPaginationState();
+        bucket.subPagination.set(rootKey, st);
+      }
+      return st;
+    }
+    function scanComments({ host = null, videoId: videoId2 = activeVideoId } = {}) {
+      const cleanVideoId = String(videoId2 || activeVideoId || "").trim();
+      if (!cleanVideoId) {
+        return {
+          videoId: "",
+          roots: [],
+          subRepliesByRootKey: /* @__PURE__ */ new Map(),
+          mainPagination: createInitialPaginationState(),
+          subPagination: {},
+          stats: { addedRoots: 0, addedSubs: 0, recycledRoots: 0, recycledSubs: 0 }
+        };
+      }
+      if (!activeVideoId) {
+        setActiveVideo(cleanVideoId);
+      }
+      if (cleanVideoId !== activeVideoId) {
+        metrics.staleCallbackDiscardCount += 1;
+        return {
+          videoId: cleanVideoId,
+          stale: true,
+          roots: [],
+          subRepliesByRootKey: /* @__PURE__ */ new Map(),
+          mainPagination: createInitialPaginationState(),
+          subPagination: {},
+          stats: { addedRoots: 0, addedSubs: 0, recycledRoots: 0, recycledSubs: 0 }
+        };
+      }
+      const bucket = getOrCreateBucket(cleanVideoId);
+      const resolvedHost = resolveHost(host);
+      metrics.scanCount += 1;
+      const extracted = extractCommentRecordsFromHost(resolvedHost, {
+        videoId: cleanVideoId,
+        deepQueryAll,
+        getHostId: getStableHostId
+      });
+      const seenRootKeys = /* @__PURE__ */ new Set();
+      let addedRoots = 0;
+      let addedSubs = 0;
+      for (const liveRoot of extracted.roots) {
+        const rootKey = liveRoot.commentKey;
+        seenRootKeys.add(rootKey);
+        const existingRoot = bucket.rootsByKey.get(rootKey);
+        let floorIndex;
+        if (existingRoot) {
+          floorIndex = existingRoot.floorIndex;
+          metrics.dedupHitCount += 1;
+        } else {
+          floorIndex = bucket.rootOrder.length;
+          bucket.rootOrder.push(rootKey);
+          addedRoots += 1;
+        }
+        const storedRoot = {
+          ...liveRoot,
+          floorIndex,
+          domConnected: Boolean(liveRoot.hostElement?.isConnected !== false),
+          recycled: false
+        };
+        delete storedRoot.subReplies;
+        delete storedRoot.subMeta;
+        bucket.rootsByKey.set(rootKey, storedRoot);
+        bucket.allByKey.set(rootKey, storedRoot);
+        if (!bucket.subOrderByRoot.has(rootKey)) {
+          bucket.subOrderByRoot.set(rootKey, []);
+        }
+        const subOrder = bucket.subOrderByRoot.get(rootKey);
+        const seenSubKeys = /* @__PURE__ */ new Set();
+        for (const liveSub of liveRoot.subReplies || []) {
+          const subKey = liveSub.commentKey;
+          seenSubKeys.add(subKey);
+          const existingSub = bucket.subsByKey.get(subKey);
+          let replyIndex;
+          if (existingSub) {
+            replyIndex = existingSub.replyIndex;
+            metrics.dedupHitCount += 1;
+          } else {
+            replyIndex = subOrder.length;
+            subOrder.push(subKey);
+            addedSubs += 1;
+          }
+          const storedSub = {
+            ...liveSub,
+            floorIndex,
+            replyIndex,
+            domConnected: Boolean(liveSub.hostElement?.isConnected !== false),
+            recycled: false
+          };
+          bucket.subsByKey.set(subKey, storedSub);
+          bucket.allByKey.set(subKey, storedSub);
+        }
+        for (const cachedSubKey of subOrder) {
+          if (!seenSubKeys.has(cachedSubKey)) {
+            const cachedSub = bucket.subsByKey.get(cachedSubKey);
+            if (cachedSub && !cachedSub.recycled) {
+              cachedSub.domConnected = false;
+              cachedSub.recycled = true;
+              metrics.recycledPreservedCount += 1;
+            }
+          }
+        }
+        const subPg = ensureSubPagination(bucket, rootKey);
+        const subMeta = liveRoot.subMeta;
+        subPg.loadedCount = subOrder.length;
+        if (subMeta.knownTotal !== null) {
+          subPg.knownTotal = subMeta.knownTotal;
+        }
+        if (subMeta.control) {
+          bucket.subHadControl.add(rootKey);
+        }
+        if (subPg.loadedCount > 0 && subPg.pageCount === 0) {
+          subPg.pageCount = 1;
+        }
+        if (subMeta.hasEndHint) {
+          subPg.hasMore = false;
+          if (subPg.status === "idle") subPg.status = "done";
+        } else if (subMeta.control) {
+          subPg.hasMore = true;
+        } else if (subPg.knownTotal !== null) {
+          subPg.hasMore = subPg.loadedCount < subPg.knownTotal;
+          if (!subPg.hasMore && subPg.status === "idle") {
+            subPg.status = "done";
+          }
+        } else if (subMeta.hasMore !== null) {
+          subPg.hasMore = subMeta.hasMore;
+          if (subPg.hasMore === false && subPg.status === "idle" && bucket.subHadControl.has(rootKey)) {
+            subPg.status = "done";
+          }
+        }
+      }
+      let recycledRoots = 0;
+      let recycledSubs = 0;
+      for (const cachedRootKey of bucket.rootOrder) {
+        const cachedRoot = bucket.rootsByKey.get(cachedRootKey);
+        if (!cachedRoot) continue;
+        if (!seenRootKeys.has(cachedRootKey)) {
+          if (!cachedRoot.recycled) {
+            cachedRoot.domConnected = false;
+            cachedRoot.recycled = true;
+            metrics.recycledPreservedCount += 1;
+          }
+          recycledRoots += 1;
+          for (const cachedSubKey of bucket.subOrderByRoot.get(cachedRootKey) || []) {
+            const cachedSub = bucket.subsByKey.get(cachedSubKey);
+            if (cachedSub && !cachedSub.recycled) {
+              cachedSub.domConnected = false;
+              cachedSub.recycled = true;
+              metrics.recycledPreservedCount += 1;
+            }
+            if (cachedSub?.recycled) recycledSubs += 1;
+          }
+        } else {
+          for (const cachedSubKey of bucket.subOrderByRoot.get(cachedRootKey) || []) {
+            if (bucket.subsByKey.get(cachedSubKey)?.recycled) recycledSubs += 1;
+          }
+        }
+      }
+      const mainPg = bucket.mainPagination;
+      const rootMeta = extracted.rootMeta;
+      mainPg.loadedCount = bucket.rootOrder.length;
+      if (rootMeta.knownTotal !== null) {
+        mainPg.knownTotal = rootMeta.knownTotal;
+      }
+      if (rootMeta.control) {
+        bucket.rootHadControl = true;
+      }
+      if (mainPg.loadedCount > 0 && mainPg.pageCount === 0) {
+        mainPg.pageCount = 1;
+      }
+      if (rootMeta.hasEndHint) {
+        mainPg.hasMore = false;
+        if (mainPg.status === "idle") mainPg.status = "done";
+      } else if (rootMeta.control || rootMeta.hasMore === true) {
+        mainPg.hasMore = true;
+      } else if (rootMeta.knownTotal !== null) {
+        if (mainPg.loadedCount < rootMeta.knownTotal) {
+          mainPg.hasMore = true;
+        } else if (rootMeta.knownTotal === 0) {
+          mainPg.hasMore = false;
+          if (mainPg.status === "idle") mainPg.status = "done";
+        }
+      }
+      return {
+        videoId: cleanVideoId,
+        roots: getComments(cleanVideoId),
+        subRepliesByRootKey: buildSubMapSnapshot(bucket),
+        mainPagination: clonePaginationState(mainPg),
+        subPagination: buildSubPaginationSnapshot(bucket),
+        stats: {
+          addedRoots,
+          addedSubs,
+          recycledRoots,
+          recycledSubs
+        },
+        _rootMeta: rootMeta
+      };
+    }
+    function buildSubMapSnapshot(bucket) {
+      const out = /* @__PURE__ */ new Map();
+      if (!bucket) return out;
+      for (const rootKey of bucket.rootOrder) {
+        const subKeys = bucket.subOrderByRoot.get(rootKey) || [];
+        out.set(
+          rootKey,
+          subKeys.map((k) => cloneCommentRecord(bucket.subsByKey.get(k))).filter(Boolean)
+        );
+      }
+      return out;
+    }
+    function buildSubPaginationSnapshot(bucket) {
+      const out = {};
+      if (!bucket) return out;
+      for (const [rootKey, pg] of bucket.subPagination.entries()) {
+        out[rootKey] = clonePaginationState(pg);
+      }
+      return out;
+    }
+    function getComments(videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      if (!bucket) return [];
+      return bucket.rootOrder.map((rootKey) => {
+        const root = bucket.rootsByKey.get(rootKey);
+        if (!root) return null;
+        const subKeys = bucket.subOrderByRoot.get(rootKey) || [];
+        return {
+          ...cloneCommentRecord(root),
+          subReplies: subKeys.map((k) => cloneCommentRecord(bucket.subsByKey.get(k))).filter(Boolean),
+          subPagination: clonePaginationState(bucket.subPagination.get(rootKey))
+        };
+      }).filter(Boolean);
+    }
+    function getSubReplies(rootCommentKey, videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      if (!bucket) return [];
+      const subKeys = bucket.subOrderByRoot.get(String(rootCommentKey || "")) || [];
+      return subKeys.map((k) => cloneCommentRecord(bucket.subsByKey.get(k))).filter(Boolean);
+    }
+    function getCommentByKey(commentKey, videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      if (!bucket) return null;
+      const rec = bucket.allByKey.get(String(commentKey || ""));
+      return rec ? cloneCommentRecord(rec) : null;
+    }
+    function getCommentByRpid(rpid, videoId2 = activeVideoId) {
+      const target = String(rpid || "").trim();
+      if (!target) return null;
+      const bucket = getBucket(videoId2);
+      if (!bucket) return null;
+      for (const rec of bucket.allByKey.values()) {
+        if (rec.rpid && rec.rpid === target) {
+          return cloneCommentRecord(rec);
+        }
+      }
+      return null;
+    }
+    function getThread(rootCommentKey, videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      const key = String(rootCommentKey || "");
+      if (!bucket || !bucket.rootsByKey.has(key)) return null;
+      const root = cloneCommentRecord(bucket.rootsByKey.get(key));
+      const replies = getSubReplies(key, videoId2);
+      const pagination = clonePaginationState(bucket.subPagination.get(key));
+      return {
+        root,
+        replies,
+        pagination,
+        paginationLabel: formatPaginationLabel(pagination)
+      };
+    }
+    function getRootPaginationState(videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      return clonePaginationState(bucket?.mainPagination);
+    }
+    function getSubPaginationState(commentKey, videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      return clonePaginationState(bucket?.subPagination.get(String(commentKey || "")));
+    }
+    function getPaginationState(videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      return {
+        main: clonePaginationState(bucket?.mainPagination),
+        sub: buildSubPaginationSnapshot(bucket)
+      };
+    }
+    function evaluateExplicitTriggerResult(rawResult) {
+      if (!rawResult || typeof rawResult !== "object") return null;
+      if (rawResult.status === "error" || rawResult.ok === false && rawResult.status !== "timeout") {
+        return { kind: "error", reason: String(rawResult.errorReason || rawResult.reason || rawResult.error || "host-error") };
+      }
+      if (rawResult.status === "timeout" || rawResult.timedOut === true) {
+        return { kind: "timeout", reason: String(rawResult.errorReason || rawResult.reason || "load-timeout") };
+      }
+      if (rawResult.status === "done" || rawResult.done === true || rawResult.hasMore === false) {
+        return {
+          kind: "done",
+          knownTotal: parseNonNegativeInt(rawResult.knownTotal),
+          addedCount: typeof rawResult.addedCount === "number" ? rawResult.addedCount : null
+        };
+      }
+      if (rawResult.waitForDom === false || typeof rawResult.addedCount === "number") {
+        return {
+          kind: "loaded",
+          addedCount: Number(rawResult.addedCount) || 0,
+          hasMore: typeof rawResult.hasMore === "boolean" ? rawResult.hasMore : null,
+          knownTotal: parseNonNegativeInt(rawResult.knownTotal)
+        };
+      }
+      return null;
+    }
+    async function runPaginationRequest({
+      level,
+      commentKey = "",
+      trigger = null,
+      timeoutMs = defaultTimeoutMs,
+      pollIntervalMs = 40,
+      host = null,
+      isRetry = false,
+      bindToFloorToken = false
+    }) {
+      const bucket = getBucket(activeVideoId);
+      if (!bucket) {
+        return {
+          ok: false,
+          stale: false,
+          inFlight: false,
+          actionTriggered: false,
+          reason: "no-active-video",
+          state: createInitialPaginationState()
+        };
+      }
+      const reqSessionToken = sessionToken;
+      const reqVideoToken = videoToken;
+      const reqFloorToken = level === "sub" && (bindToFloorToken || activeFloorKey && activeFloorKey === commentKey) ? floorToken : void 0;
+      let pgState;
+      let floorRecord = null;
+      if (level === "main") {
+        pgState = bucket.mainPagination;
+        if (bucket.inFlightMain || pgState.status === "loading") {
+          return {
+            ok: false,
+            stale: false,
+            inFlight: true,
+            actionTriggered: false,
+            reason: "already-loading",
+            state: clonePaginationState(pgState)
+          };
+        }
+        if (!isRetry && pgState.status === "done" && pgState.hasMore === false) {
+          return {
+            ok: true,
+            done: true,
+            stale: false,
+            inFlight: false,
+            actionTriggered: false,
+            reason: "already-done",
+            state: clonePaginationState(pgState)
+          };
+        }
+      } else {
+        const cleanKey = String(commentKey || "").trim();
+        floorRecord = bucket.rootsByKey.get(cleanKey) || null;
+        if (!floorRecord) {
+          return {
+            ok: false,
+            stale: false,
+            inFlight: false,
+            actionTriggered: false,
+            reason: "floor-not-found",
+            state: createInitialPaginationState()
+          };
+        }
+        pgState = ensureSubPagination(bucket, cleanKey);
+        if (bucket.inFlightSub.has(cleanKey) || pgState.status === "loading") {
+          return {
+            ok: false,
+            stale: false,
+            inFlight: true,
+            actionTriggered: false,
+            reason: "already-loading",
+            state: clonePaginationState(pgState)
+          };
+        }
+        if (!isRetry && pgState.status === "done" && pgState.hasMore === false) {
+          return {
+            ok: true,
+            done: true,
+            stale: false,
+            inFlight: false,
+            actionTriggered: false,
+            reason: "already-done",
+            state: clonePaginationState(pgState)
+          };
+        }
+      }
+      const resolvedHost = resolveHost(host);
+      let actionFn = typeof trigger === "function" ? trigger : null;
+      if (!actionFn) {
+        if (level === "main") {
+          const rootCtrl = findRootPaginationControl(resolvedHost, { deepQueryAll });
+          if (rootCtrl) {
+            actionFn = () => {
+              rootCtrl.click();
+            };
+          } else if (resolvedHost && win) {
+            actionFn = () => {
+              if (typeof win.scrollTo === "function") {
+                const targetY = Math.max(
+                  doc?.documentElement?.scrollHeight || 0,
+                  doc?.body?.scrollHeight || 0,
+                  (win.scrollY || 0) + (win.innerHeight || 800)
+                );
+                win.scrollTo(0, targetY);
+              } else if (typeof resolvedHost.scrollIntoView === "function") {
+                resolvedHost.scrollIntoView({ block: "end" });
+              }
+              if (typeof win.dispatchEvent === "function" && typeof globalThis.Event === "function") {
+                win.dispatchEvent(new globalThis.Event("scroll"));
+              }
+            };
+          } else {
+            pgState.status = "error";
+            pgState.errorReason = "native-root-control-missing";
+            return {
+              ok: false,
+              stale: false,
+              inFlight: false,
+              actionTriggered: false,
+              reason: "native-root-control-missing",
+              state: clonePaginationState(pgState)
+            };
+          }
+        } else {
+          const container = floorRecord.threadContainer;
+          if (!container || container.isConnected === false) {
+            pgState.status = "error";
+            pgState.errorReason = "floor-host-disconnected";
+            return {
+              ok: false,
+              stale: false,
+              inFlight: false,
+              actionTriggered: false,
+              reason: "floor-host-disconnected",
+              state: clonePaginationState(pgState)
+            };
+          }
+          const subCtrl = findSubPaginationControl(container, { deepQueryAll });
+          if (!subCtrl) {
+            if (pgState.knownTotal !== null && pgState.loadedCount < pgState.knownTotal) {
+              pgState.status = "error";
+              pgState.errorReason = "native-sub-control-missing";
+              return {
+                ok: false,
+                stale: false,
+                inFlight: false,
+                actionTriggered: false,
+                reason: "native-sub-control-missing",
+                state: clonePaginationState(pgState)
+              };
+            }
+            pgState.status = "done";
+            pgState.hasMore = false;
+            pgState.errorReason = "";
+            return {
+              ok: true,
+              done: true,
+              stale: false,
+              inFlight: false,
+              actionTriggered: false,
+              reason: "no-more-sub-replies",
+              state: clonePaginationState(pgState)
+            };
+          }
+          actionFn = () => {
+            subCtrl.click();
+          };
+        }
+      }
+      const beforeCount = pgState.loadedCount;
+      const hadSubControlBefore = level === "sub" ? Boolean(findSubPaginationControl(floorRecord.threadContainer, { deepQueryAll })) : false;
+      pgState.status = "loading";
+      pgState.errorReason = "";
+      pgState.actionCount += 1;
+      if (isRetry) pgState.retryCount += 1;
+      const flightMarker = { reqSessionToken, reqVideoToken, reqFloorToken };
+      if (level === "main") bucket.inFlightMain = flightMarker;
+      else bucket.inFlightSub.set(commentKey, flightMarker);
+      const releaseFlight = () => {
+        if (level === "main") {
+          if (bucket.inFlightMain === flightMarker) bucket.inFlightMain = null;
+        } else if (bucket.inFlightSub.get(commentKey) === flightMarker) {
+          bucket.inFlightSub.delete(commentKey);
+        }
+      };
+      const checkDomProgress = () => {
+        if (!resolvedHost) return { progressed: false, done: false, error: "", addedCount: 0 };
+        const scanRes = scanComments({ host: resolvedHost, videoId: bucket.videoId });
+        if (scanRes.stale) return { stale: true };
+        if (level === "main") {
+          const afterCount2 = bucket.rootOrder.length;
+          const addedCount2 = Math.max(0, afterCount2 - beforeCount);
+          const rootMeta = scanRes._rootMeta || readRootHostMeta(resolvedHost, { deepQueryAll });
+          if (rootMeta.errorReason) {
+            return { progressed: false, done: false, error: rootMeta.errorReason, addedCount: addedCount2 };
+          }
+          if (addedCount2 > 0) {
+            return {
+              progressed: true,
+              done: rootMeta.hasEndHint || rootMeta.hasMore === false,
+              error: "",
+              addedCount: addedCount2,
+              hasMore: rootMeta.hasEndHint ? false : rootMeta.hasMore
+            };
+          }
+          if (rootMeta.hasEndHint || rootMeta.hasMore === false) {
+            return { progressed: false, done: true, error: "", addedCount: 0, hasMore: false };
+          }
+          return { progressed: false, done: false, error: "", addedCount: 0 };
+        }
+        const subOrder = bucket.subOrderByRoot.get(commentKey) || [];
+        const afterCount = subOrder.length;
+        const addedCount = Math.max(0, afterCount - beforeCount);
+        const container = bucket.rootsByKey.get(commentKey)?.threadContainer || floorRecord.threadContainer;
+        const subMeta = readSubFloorMeta(container, afterCount, { deepQueryAll });
+        if (subMeta.errorReason) {
+          return { progressed: false, done: false, error: subMeta.errorReason, addedCount };
+        }
+        if (addedCount > 0) {
+          const isDone = subMeta.hasEndHint || subMeta.hasMore === false || pgState.knownTotal !== null && afterCount >= pgState.knownTotal && !subMeta.control;
+          return {
+            progressed: true,
+            done: isDone,
+            error: "",
+            addedCount,
+            hasMore: isDone ? false : subMeta.hasMore
+          };
+        }
+        const controlVanished = hadSubControlBefore && !subMeta.control;
+        if (subMeta.hasEndHint || controlVanished && (pgState.knownTotal === null || afterCount >= pgState.knownTotal)) {
+          return { progressed: false, done: true, error: "", addedCount: 0, hasMore: false };
+        }
+        return { progressed: false, done: false, error: "", addedCount: 0 };
+      };
+      const effectiveTimeout = Math.max(10, Number(timeoutMs) || defaultTimeoutMs);
+      const effectivePoll = Math.max(5, Math.min(Number(pollIntervalMs) || 40, effectiveTimeout));
+      return new Promise((resolve) => {
+        let settled = false;
+        let cancelTimeout = null;
+        let cancelPoll = null;
+        const abortIfStale = () => {
+          if (settled) return;
+          if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+            finishStale();
+          }
+        };
+        activeFlightAborters.add(abortIfStale);
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
+          activeFlightAborters.delete(abortIfStale);
+          if (cancelTimeout) cancelTimeout();
+          if (cancelPoll) cancelPoll();
+          releaseFlight();
+          resolve(result);
+        };
+        const finishStale = () => {
+          if (settled) return;
+          metrics.staleCallbackDiscardCount += 1;
+          finish({
+            ok: false,
+            stale: true,
+            inFlight: false,
+            actionTriggered: true,
+            reason: reqFloorToken !== void 0 && reqFloorToken !== floorToken && reqVideoToken === videoToken && reqSessionToken === sessionToken ? "stale-floor-token" : "stale-callback",
+            state: null
+          });
+        };
+        cancelTimeout = scheduleTimer(() => {
+          if (settled) return;
+          if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+            finishStale();
+            return;
+          }
+          const finalCheck = checkDomProgress();
+          if (finalCheck.stale) {
+            finishStale();
+            return;
+          }
+          if (finalCheck.error) {
+            pgState.status = "error";
+            pgState.errorReason = finalCheck.error;
+            finish({
+              ok: false,
+              stale: false,
+              timedOut: false,
+              actionTriggered: true,
+              reason: finalCheck.error,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          if (finalCheck.progressed) {
+            pgState.pageCount += 1;
+            pgState.errorReason = "";
+            if (finalCheck.done) {
+              pgState.status = "done";
+              pgState.hasMore = false;
+            } else {
+              pgState.status = "idle";
+              if (typeof finalCheck.hasMore === "boolean") pgState.hasMore = finalCheck.hasMore;
+            }
+            finish({
+              ok: true,
+              done: pgState.status === "done",
+              stale: false,
+              addedCount: finalCheck.addedCount,
+              actionTriggered: true,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          if (finalCheck.done) {
+            pgState.status = "done";
+            pgState.hasMore = false;
+            pgState.errorReason = "";
+            finish({
+              ok: true,
+              done: true,
+              stale: false,
+              addedCount: 0,
+              actionTriggered: true,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          pgState.status = "timeout";
+          pgState.errorReason = "load-timeout";
+          finish({
+            ok: false,
+            stale: false,
+            timedOut: true,
+            actionTriggered: true,
+            reason: "load-timeout",
+            state: clonePaginationState(pgState)
+          });
+        }, effectiveTimeout);
+        const pollForDom = () => {
+          if (settled) return;
+          if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+            finishStale();
+            return;
+          }
+          const check = checkDomProgress();
+          if (check.stale) {
+            finishStale();
+            return;
+          }
+          if (check.error) {
+            pgState.status = "error";
+            pgState.errorReason = check.error;
+            finish({
+              ok: false,
+              stale: false,
+              timedOut: false,
+              actionTriggered: true,
+              reason: check.error,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          if (check.progressed) {
+            pgState.pageCount += 1;
+            pgState.errorReason = "";
+            if (check.done) {
+              pgState.status = "done";
+              pgState.hasMore = false;
+            } else {
+              pgState.status = "idle";
+              if (typeof check.hasMore === "boolean") pgState.hasMore = check.hasMore;
+            }
+            finish({
+              ok: true,
+              done: pgState.status === "done",
+              stale: false,
+              addedCount: check.addedCount,
+              actionTriggered: true,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          if (check.done) {
+            pgState.status = "done";
+            pgState.hasMore = false;
+            pgState.errorReason = "";
+            finish({
+              ok: true,
+              done: true,
+              stale: false,
+              addedCount: 0,
+              actionTriggered: true,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          cancelPoll = scheduleTimer(pollForDom, effectivePoll);
+        };
+        let rawPromise;
+        try {
+          rawPromise = Promise.resolve(
+            actionFn({
+              host: resolvedHost,
+              threadContainer: floorRecord?.threadContainer || null,
+              videoId: bucket.videoId,
+              commentKey,
+              state: clonePaginationState(pgState),
+              isRetry
+            })
+          );
+        } catch (err) {
+          rawPromise = Promise.reject(err);
+        }
+        rawPromise.then((rawResult) => {
+          if (settled) return;
+          if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+            finishStale();
+            return;
+          }
+          const explicit = evaluateExplicitTriggerResult(rawResult);
+          if (explicit) {
+            if (explicit.kind === "error") {
+              pgState.status = "error";
+              pgState.errorReason = explicit.reason;
+              finish({
+                ok: false,
+                stale: false,
+                actionTriggered: true,
+                reason: explicit.reason,
+                state: clonePaginationState(pgState)
+              });
+              return;
+            }
+            if (explicit.kind === "timeout") {
+              pgState.status = "timeout";
+              pgState.errorReason = explicit.reason;
+              finish({
+                ok: false,
+                stale: false,
+                timedOut: true,
+                actionTriggered: true,
+                reason: explicit.reason,
+                state: clonePaginationState(pgState)
+              });
+              return;
+            }
+            if (resolvedHost) {
+              scanComments({ host: resolvedHost, videoId: bucket.videoId });
+            }
+            if (explicit.knownTotal !== null) {
+              pgState.knownTotal = explicit.knownTotal;
+            }
+            const domAdded = Math.max(0, pgState.loadedCount - beforeCount);
+            const addedCount = explicit.addedCount !== null ? Math.max(domAdded, explicit.addedCount) : domAdded;
+            if (addedCount > 0) {
+              pgState.pageCount += 1;
+            }
+            if (explicit.kind === "done") {
+              pgState.status = "done";
+              pgState.hasMore = false;
+              pgState.errorReason = "";
+              finish({
+                ok: true,
+                done: true,
+                stale: false,
+                addedCount,
+                actionTriggered: true,
+                state: clonePaginationState(pgState)
+              });
+              return;
+            }
+            pgState.status = explicit.hasMore === false ? "done" : "idle";
+            if (explicit.hasMore !== null) pgState.hasMore = explicit.hasMore;
+            pgState.errorReason = "";
+            finish({
+              ok: true,
+              done: pgState.status === "done",
+              stale: false,
+              addedCount,
+              actionTriggered: true,
+              state: clonePaginationState(pgState)
+            });
+            return;
+          }
+          pollForDom();
+        }).catch((err) => {
+          if (settled) return;
+          if (isStale(reqSessionToken, reqVideoToken, reqFloorToken)) {
+            finishStale();
+            return;
+          }
+          const msg = err?.message || String(err || "host-error");
+          pgState.status = "error";
+          pgState.errorReason = msg;
+          finish({
+            ok: false,
+            stale: false,
+            actionTriggered: true,
+            reason: msg,
+            state: clonePaginationState(pgState)
+          });
+        });
+      });
+    }
+    function loadMoreRoot(options = {}) {
+      return runPaginationRequest({ ...options, level: "main", isRetry: Boolean(options.isRetry) });
+    }
+    function retryRoot(options = {}) {
+      return runPaginationRequest({ ...options, level: "main", isRetry: true });
+    }
+    function loadMoreSub(commentKey, options = {}) {
+      return runPaginationRequest({ ...options, level: "sub", commentKey, isRetry: Boolean(options.isRetry) });
+    }
+    function retrySub(commentKey, options = {}) {
+      return runPaginationRequest({ ...options, level: "sub", commentKey, isRetry: true });
+    }
+    function selectReplyTarget({
+      videoId: videoId2 = activeVideoId,
+      commentKey = "",
+      rpid = "",
+      editorController: ctrl = null
+    } = {}) {
+      const cleanVideoId = String(videoId2 || activeVideoId || "").trim();
+      if (!activeVideoId || cleanVideoId && cleanVideoId !== activeVideoId) {
+        return {
+          ok: false,
+          stale: true,
+          reason: "video-mismatch",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      const bucket = getBucket(activeVideoId);
+      if (!bucket) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "video-cache-empty",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      const cleanKey = String(commentKey || "").trim();
+      const cleanRpid = String(rpid || "").trim();
+      if (!cleanKey && !cleanRpid) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "ambiguous-target-no-key",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      let record = cleanKey ? bucket.allByKey.get(cleanKey) || null : null;
+      if (!record && cleanRpid) {
+        for (const candidate of bucket.allByKey.values()) {
+          if (candidate.rpid && candidate.rpid === cleanRpid) {
+            record = candidate;
+            break;
+          }
+        }
+      }
+      if (!record) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "comment-not-found",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      if (record.identityConfidence === "ambiguous") {
+        return {
+          ok: false,
+          stale: false,
+          reason: "ambiguous-identity",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      if (record.identityConfidence === "rpid" && (!record.replyButton || record.replyButton.isConnected === false)) {
+        scanComments({ videoId: activeVideoId });
+        record = bucket.allByKey.get(record.commentKey) || record;
+      }
+      if (!record.hostElement || record.hostElement.isConnected === false) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "host-disconnected",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      if (!record.replyButton || record.replyButton.isConnected === false) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "reply-button-disconnected",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      const activeCtrl = ctrl || boundEditorController;
+      if (!activeCtrl || !activeCtrl.getState?.()?.borrowed) {
+        return {
+          ok: false,
+          stale: false,
+          reason: "editor-not-mounted",
+          delegatedCount: 0,
+          target: null
+        };
+      }
+      const enterRes = activeCtrl.enterReplyTarget({
+        commentId: record.commentKey,
+        rpid: record.rpid || "",
+        name: record.authorName,
+        snippet: record.bodyText || record.contentText,
+        threadContainer: record.threadContainer,
+        replyButton: record.replyButton
+      });
+      if (!enterRes?.ok) {
+        return {
+          ok: false,
+          stale: false,
+          reason: enterRes?.reason || "editor-enter-reply-failed",
+          delegatedCount: enterRes?.delegatedCount || 0,
+          target: null,
+          editorResult: enterRes
+        };
+      }
+      const target = {
+        videoId: activeVideoId,
+        videoToken,
+        sessionToken,
+        commentKey: record.commentKey,
+        rpid: record.rpid || enterRes.nativeState?.targetRpid || "",
+        rootRpid: record.rootRpid || "",
+        parentRpid: record.parentRpid || "",
+        floorIndex: record.floorIndex,
+        authorName: record.authorName,
+        isRoot: record.isRoot,
+        identityConfidence: record.identityConfidence,
+        hostId: record.hostId,
+        threadContainer: record.threadContainer
+      };
+      bucket.activeReplyTarget = target;
+      return {
+        ok: true,
+        stale: false,
+        reused: Boolean(enterRes.reused),
+        delegatedCount: enterRes.delegatedCount || 0,
+        target: { ...target, threadContainer: void 0 },
+        editorResult: enterRes
+      };
+    }
+    function cancelReplyTarget({ editorController: ctrl = null } = {}) {
+      const bucket = getBucket(activeVideoId);
+      if (bucket) {
+        bucket.activeReplyTarget = null;
+      }
+      const activeCtrl = ctrl || boundEditorController;
+      if (!activeCtrl) {
+        const host2 = resolveHost();
+        if (host2) clearHostReplyMarkers(host2);
+        return {
+          ok: true,
+          confirmed: true,
+          alreadyClear: true,
+          sendBlocked: false,
+          delegatedCount: 0
+        };
+      }
+      const cancelRes = activeCtrl.cancelReply();
+      const host = resolveHost();
+      if (host) clearHostReplyMarkers(host);
+      return {
+        ok: Boolean(cancelRes?.ok),
+        confirmed: Boolean(cancelRes?.confirmed),
+        alreadyClear: Boolean(cancelRes?.alreadyClear),
+        sendBlocked: Boolean(cancelRes?.sendBlocked),
+        delegatedCount: cancelRes?.delegatedCount || 0,
+        editorResult: cancelRes
+      };
+    }
+    function getActiveReplyTarget(videoId2 = activeVideoId) {
+      const bucket = getBucket(videoId2);
+      if (!bucket?.activeReplyTarget) return null;
+      return { ...bucket.activeReplyTarget, threadContainer: void 0 };
+    }
+    function recordVideoDraft(videoId2, draftText) {
+      const cleanId = String(videoId2 || "").trim();
+      if (!cleanId || cleanId !== activeVideoId) {
+        metrics.staleCallbackDiscardCount += 1;
+        return { ok: false, stale: true };
+      }
+      const bucket = getOrCreateBucket(cleanId);
+      bucket.draftText = String(draftText ?? "");
+      return { ok: true, stale: false, videoId: cleanId, draftText: bucket.draftText };
+    }
+    function getVideoDraft(videoId2 = activeVideoId) {
+      const cleanId = String(videoId2 || "").trim();
+      if (!cleanId) return "";
+      return videoBuckets.get(cleanId)?.draftText || "";
+    }
+    async function submitPublicComment({
+      editorController: ctrl = null,
+      expectedTarget = void 0,
+      expectedVideoId = void 0,
+      expectedVideoToken = void 0,
+      expectedSessionToken = void 0,
+      triggerSubmit = null,
+      waitForConfirmation = null,
+      timeoutMs = publishTimeoutMs
+    } = {}) {
+      metrics.publishAttemptCount += 1;
+      const activeCtrl = ctrl || boundEditorController;
+      const editorState = activeCtrl?.getState?.() || null;
+      const host = resolveHost();
+      const liveNative = activeCtrl?.inspectNativeState?.() || (host ? inspectNativeReplyState(host, { deepAll: deepQueryAll }) : null);
+      const enteredEditor = Boolean(
+        activeCtrl ? editorState?.borrowed && liveNative && (liveNative.inlineBox || liveNative.topBox) : host && liveNative && (liveNative.inlineBox || liveNative.topBox)
+      );
+      const bucket = getBucket(activeVideoId);
+      const currentReply = bucket?.activeReplyTarget || null;
+      let isTopLevel;
+      let expectedRpid = "";
+      let expectedCommentKey = "";
+      let expectedThreadContainer = null;
+      if (expectedTarget === null || expectedTarget?.isTopLevel === true) {
+        isTopLevel = true;
+      } else if (expectedTarget && typeof expectedTarget === "object") {
+        expectedRpid = String(expectedTarget.rpid || "").trim();
+        expectedCommentKey = String(expectedTarget.commentKey || "").trim();
+        expectedThreadContainer = expectedTarget.threadContainer || null;
+        isTopLevel = !expectedRpid && !expectedCommentKey && expectedTarget.isTopLevel !== false;
+      } else if (currentReply || editorState?.activeReply) {
+        isTopLevel = false;
+        expectedRpid = String(currentReply?.rpid || editorState?.activeReply?.rpid || "").trim();
+        expectedCommentKey = String(currentReply?.commentKey || editorState?.activeReply?.commentId || "").trim();
+        expectedThreadContainer = currentReply?.threadContainer || null;
+      } else {
+        isTopLevel = true;
+      }
+      const makeBlocked = (reason2, targetRpid = expectedRpid) => {
+        metrics.publishBlockedCount += 1;
+        const res = {
+          enteredEditor,
+          clickedNativeAction: false,
+          siteConfirmedPublish: "blocked",
+          targetRpid: String(targetRpid || ""),
+          isTopLevel,
+          callbackCount: 0,
+          reason: reason2
+        };
+        if (bucket) bucket.lastPublishResult = res;
+        return res;
+      };
+      if (expectedSessionToken !== void 0 && expectedSessionToken !== sessionToken) {
+        metrics.staleCallbackDiscardCount += 1;
+        return makeBlocked("stale-session-token");
+      }
+      if (expectedVideoToken !== void 0 && expectedVideoToken !== videoToken) {
+        metrics.staleCallbackDiscardCount += 1;
+        return makeBlocked("stale-video-token");
+      }
+      if (expectedVideoId !== void 0 && String(expectedVideoId).trim() !== activeVideoId) {
+        metrics.staleCallbackDiscardCount += 1;
+        return makeBlocked("stale-video-id");
+      }
+      if (!enteredEditor) {
+        return makeBlocked("editor-not-ready");
+      }
+      const domSendBlocked = host?.getAttribute?.("data-dingbili-send-blocked") === "1" || Boolean(doc?.querySelector?.('.im-native-comment-dock[data-dingbili-send-blocked="1"]'));
+      if (editorState?.sendBlocked || domSendBlocked) {
+        return makeBlocked("editor-send-blocked", expectedRpid || liveNative?.targetRpid || "");
+      }
+      if (publishInFlight) {
+        return makeBlocked("publish-in-flight");
+      }
+      if (isTopLevel) {
+        if (liveNative?.hasActiveTarget || editorState?.activeReply || currentReply) {
+          return makeBlocked("target-mismatch-expected-top-level", liveNative?.targetRpid || "");
+        }
+      } else {
+        if (!liveNative?.hasActiveTarget) {
+          return makeBlocked("target-mismatch-no-native-target");
+        }
+        if (expectedRpid && liveNative.targetRpid && expectedRpid !== liveNative.targetRpid) {
+          return makeBlocked("target-mismatch-rpid");
+        }
+        if (expectedCommentKey && editorState?.activeReply?.commentId && expectedCommentKey !== editorState.activeReply.commentId) {
+          return makeBlocked("target-mismatch-comment-key");
+        }
+        if (expectedThreadContainer && liveNative.threadEl && expectedThreadContainer !== liveNative.threadEl) {
+          return makeBlocked("target-mismatch-thread");
+        }
+        if (activeCtrl?.confirmReplyTarget) {
+          const confirmed = activeCtrl.confirmReplyTarget();
+          if (!confirmed.matches) {
+            return makeBlocked("target-mismatch");
+          }
+        }
+      }
+      const resolvedTargetRpid = isTopLevel ? "" : String(expectedRpid || liveNative?.targetRpid || "");
+      const activeBox = isTopLevel ? liveNative?.topBox : liveNative?.inlineBox || liveNative?.topBox;
+      let nativeTrigger = typeof triggerSubmit === "function" ? triggerSubmit : null;
+      if (!nativeTrigger) {
+        const pubBtn = findNativePublishButton(activeBox, deepQueryAll);
+        if (!pubBtn || pubBtn.disabled || pubBtn.hasAttribute?.("disabled")) {
+          return makeBlocked("native-publish-button-unavailable", resolvedTargetRpid);
+        }
+        nativeTrigger = () => {
+          pubBtn.click();
+          return { clicked: true, callbackCount: 1 };
+        };
+      }
+      const reqSessionToken = sessionToken;
+      const reqVideoToken = videoToken;
+      publishInFlight = true;
+      let callbackCount = 0;
+      let triggerOutcome = null;
+      try {
+        triggerOutcome = await nativeTrigger({
+          host,
+          activeBox,
+          targetRpid: resolvedTargetRpid,
+          isTopLevel,
+          videoId: activeVideoId
+        });
+        callbackCount = typeof triggerOutcome?.callbackCount === "number" && triggerOutcome.callbackCount >= 0 ? triggerOutcome.callbackCount : 1;
+      } catch (err) {
+        publishInFlight = false;
+        metrics.publishFailedCount += 1;
+        const failRes = {
+          enteredEditor: true,
+          clickedNativeAction: true,
+          siteConfirmedPublish: "failed",
+          targetRpid: resolvedTargetRpid,
+          isTopLevel,
+          callbackCount: Math.max(1, callbackCount),
+          reason: err?.message || String(err || "native-submit-error")
+        };
+        if (!isStale(reqSessionToken, reqVideoToken) && bucket) {
+          bucket.lastPublishResult = failRes;
+        }
+        return failRes;
+      }
+      if (isStale(reqSessionToken, reqVideoToken)) {
+        publishInFlight = false;
+        metrics.staleCallbackDiscardCount += 1;
+        return {
+          enteredEditor: true,
+          clickedNativeAction: true,
+          siteConfirmedPublish: "failed",
+          stale: true,
+          targetRpid: resolvedTargetRpid,
+          isTopLevel,
+          callbackCount,
+          reason: "stale-after-submit"
+        };
+      }
+      if (triggerOutcome && typeof triggerOutcome === "object") {
+        if (triggerOutcome.rejected === true || triggerOutcome.status === "rejected") {
+          publishInFlight = false;
+          metrics.publishRejectedCount += 1;
+          const rejRes = {
+            enteredEditor: true,
+            clickedNativeAction: true,
+            siteConfirmedPublish: "rejected",
+            targetRpid: resolvedTargetRpid,
+            isTopLevel,
+            callbackCount,
+            reason: String(triggerOutcome.reason || "host-rejected")
+          };
+          if (bucket) bucket.lastPublishResult = rejRes;
+          return rejRes;
+        }
+        if (triggerOutcome.ok === false || triggerOutcome.status === "failed" || triggerOutcome.status === "error") {
+          publishInFlight = false;
+          metrics.publishFailedCount += 1;
+          const failRes = {
+            enteredEditor: true,
+            clickedNativeAction: true,
+            siteConfirmedPublish: "failed",
+            targetRpid: resolvedTargetRpid,
+            isTopLevel,
+            callbackCount,
+            reason: String(triggerOutcome.reason || "host-failed")
+          };
+          if (bucket) bucket.lastPublishResult = failRes;
+          return failRes;
+        }
+      }
+      let siteConfirmedPublish = "pending";
+      let reason = "awaiting-site-confirmation";
+      let timedOut = false;
+      if (typeof waitForConfirmation === "function") {
+        const effectiveTimeout = Math.max(10, Number(timeoutMs) || publishTimeoutMs);
+        const confirmOutcome = await new Promise((resolve) => {
+          let settled = false;
+          let cancelTimer = null;
+          const abortIfStale = () => {
+            if (settled) return;
+            if (isStale(reqSessionToken, reqVideoToken)) {
+              settled = true;
+              activeFlightAborters.delete(abortIfStale);
+              if (cancelTimer) cancelTimer();
+              resolve({ status: "failed", stale: true, reason: "stale-during-confirmation" });
+            }
+          };
+          activeFlightAborters.add(abortIfStale);
+          cancelTimer = scheduleTimer(() => {
+            if (settled) return;
+            settled = true;
+            activeFlightAborters.delete(abortIfStale);
+            resolve({ status: "failed", timedOut: true, reason: "confirmation-timeout" });
+          }, effectiveTimeout);
+          Promise.resolve().then(
+            () => waitForConfirmation({
+              host,
+              activeBox,
+              targetRpid: resolvedTargetRpid,
+              isTopLevel,
+              videoId: activeVideoId,
+              triggerOutcome
+            })
+          ).then((val) => {
+            if (settled) return;
+            settled = true;
+            activeFlightAborters.delete(abortIfStale);
+            if (cancelTimer) cancelTimer();
+            resolve(val);
+          }).catch((err) => {
+            if (settled) return;
+            settled = true;
+            activeFlightAborters.delete(abortIfStale);
+            if (cancelTimer) cancelTimer();
+            resolve({ status: "failed", reason: err?.message || String(err || "confirmation-error") });
+          });
+        });
+        if (isStale(reqSessionToken, reqVideoToken)) {
+          publishInFlight = false;
+          metrics.staleCallbackDiscardCount += 1;
+          return {
+            enteredEditor: true,
+            clickedNativeAction: true,
+            siteConfirmedPublish: "failed",
+            stale: true,
+            targetRpid: resolvedTargetRpid,
+            isTopLevel,
+            callbackCount,
+            reason: "stale-during-confirmation"
+          };
+        }
+        if (confirmOutcome === true) {
+          siteConfirmedPublish = "confirmed";
+          reason = "site-confirmed";
+        } else if (confirmOutcome === false || confirmOutcome == null) {
+          siteConfirmedPublish = "failed";
+          reason = "site-not-confirmed";
+        } else if (typeof confirmOutcome === "object") {
+          timedOut = Boolean(confirmOutcome.timedOut);
+          if (confirmOutcome.status === "confirmed" || confirmOutcome.confirmed === true) {
+            siteConfirmedPublish = "confirmed";
+            reason = String(confirmOutcome.reason || "site-confirmed");
+          } else if (confirmOutcome.status === "rejected" || confirmOutcome.rejected === true) {
+            siteConfirmedPublish = "rejected";
+            reason = String(confirmOutcome.reason || "site-rejected");
+          } else if (confirmOutcome.status === "pending") {
+            siteConfirmedPublish = "pending";
+            reason = String(confirmOutcome.reason || "awaiting-site-confirmation");
+          } else {
+            siteConfirmedPublish = "failed";
+            reason = String(confirmOutcome.reason || (timedOut ? "confirmation-timeout" : "site-failed"));
+          }
+        }
+      } else {
+        const hostPubStatus = readOwnAttr(activeBox, ["data-publish-status"]) || readOwnAttr(host, ["data-publish-status"]);
+        if (hostPubStatus === "confirmed") {
+          siteConfirmedPublish = "confirmed";
+          reason = "host-status-confirmed";
+        } else if (hostPubStatus === "rejected") {
+          siteConfirmedPublish = "rejected";
+          reason = readOwnAttr(activeBox, ["data-publish-reason"]) || readOwnAttr(host, ["data-publish-reason"]) || "host-rejected";
+        } else if (hostPubStatus === "failed" || hostPubStatus === "error") {
+          siteConfirmedPublish = "failed";
+          reason = readOwnAttr(activeBox, ["data-publish-reason"]) || readOwnAttr(host, ["data-publish-reason"]) || "host-failed";
+        } else {
+          siteConfirmedPublish = "pending";
+          reason = "awaiting-site-confirmation";
+        }
+      }
+      publishInFlight = false;
+      if (siteConfirmedPublish === "confirmed") metrics.publishConfirmedCount += 1;
+      else if (siteConfirmedPublish === "rejected") metrics.publishRejectedCount += 1;
+      else if (siteConfirmedPublish === "failed") metrics.publishFailedCount += 1;
+      const finalResult = {
+        enteredEditor: true,
+        clickedNativeAction: true,
+        siteConfirmedPublish,
+        targetRpid: resolvedTargetRpid,
+        isTopLevel,
+        callbackCount,
+        reason,
+        ...timedOut ? { timedOut: true } : {}
+      };
+      if (bucket) {
+        bucket.lastPublishResult = finalResult;
+      }
+      return finalResult;
+    }
+    function getState() {
+      const bucket = getBucket(activeVideoId);
+      const mainPg = clonePaginationState(bucket?.mainPagination);
+      const subPg = buildSubPaginationSnapshot(bucket);
+      const subLabels = {};
+      for (const [k, st] of Object.entries(subPg)) {
+        subLabels[k] = formatPaginationLabel(st);
+      }
+      let recycledCount = 0;
+      let totalSubReplyCount = 0;
+      if (bucket) {
+        for (const r of bucket.rootsByKey.values()) {
+          if (r.recycled) recycledCount += 1;
+        }
+        for (const s of bucket.subsByKey.values()) {
+          totalSubReplyCount += 1;
+          if (s.recycled) recycledCount += 1;
+        }
+      }
+      return {
+        activeVideoId,
+        activeFloorKey,
+        sessionToken,
+        videoToken,
+        floorToken,
+        rootCount: bucket ? bucket.rootOrder.length : 0,
+        totalSubReplyCount,
+        recycledCount,
+        pagination: {
+          main: mainPg,
+          sub: subPg
+        },
+        paginationLabels: {
+          main: formatPaginationLabel(mainPg),
+          sub: subLabels
+        },
+        activeReplyTarget: getActiveReplyTarget(activeVideoId),
+        lastPublishResult: bucket?.lastPublishResult ? { ...bucket.lastPublishResult } : null,
+        publishInFlight,
+        metrics: { ...metrics }
+      };
+    }
+    return Object.freeze({
+      setActiveVideo,
+      resetSession,
+      setActiveFloor,
+      leaveFloor,
+      bindEditorController,
+      getTokens,
+      isTokenCurrent,
+      guardAsyncCallback,
+      runGuardedAsync,
+      scanComments,
+      getComments,
+      getSubReplies,
+      getCommentByKey,
+      getCommentByRpid,
+      getThread,
+      getRootPaginationState,
+      getSubPaginationState,
+      getPaginationState,
+      loadMoreRoot,
+      retryRoot,
+      loadMoreSub,
+      retrySub,
+      selectReplyTarget,
+      cancelReplyTarget,
+      getActiveReplyTarget,
+      recordVideoDraft,
+      getVideoDraft,
+      submitPublicComment,
+      getState
+    });
+  }
+
   // src/sites/bilibili/feed-sync.js
-  var SHELL_IGNORE_SELECTOR = ".im-chat-panel,.im-list-panel,.im-rail,.im-strip,.im-titlebar,.xim-skin-menu,.im-search-view,.im-create-menu,.im-img-modal,.im-video-modal,.im-colleague-view";
+  var SHELL_IGNORE_SELECTOR2 = ".im-chat-panel,.im-list-panel,.im-rail,.im-strip,.im-titlebar,.xim-skin-menu,.im-search-view,.im-create-menu,.im-img-modal,.im-video-modal,.im-colleague-view";
   var HEADER_SELECTOR = "#biliMainHeader, .bili-header, .header-avatar-wrap, .header-entry-mini, .header-login-entry, .go-login-btn, .login-btn";
   var DETAIL_SELECTOR = "#viewbox_report, h1.video-title, .up-info-container, .video-toolbar-left, #bilibili-player, #player-origin, #comment-origin, bili-comments, .video-pod__list, #multi_page";
   function computeFeedFieldSig(t) {
@@ -8943,7 +11516,7 @@ ${currentModel.hostCss}` : "");
     };
     function isIgnoredNode(node) {
       const el = node?.nodeType === 1 ? node : node?.parentElement;
-      return Boolean(el?.closest?.(SHELL_IGNORE_SELECTOR));
+      return Boolean(el?.closest?.(SHELL_IGNORE_SELECTOR2));
     }
     function clearDirty() {
       dirtyAdded.clear();
@@ -9736,7 +12309,7 @@ ${currentModel.hostCss}` : "");
   var USERSCRIPT_METADATA = Object.freeze({
     name: "DingBili · B站钉钉皮肤",
     namespace: "https://github.com/meredithfyc1001/DingBili",
-    version: "0.1.0-p1.5",
+    version: "0.1.0-p1.6",
     author: "DingBili contributors (derived from Jack-Cherish/BiliShu 0.6.1 & czm15053/linuxdo-idea-ui)",
     description: "基于 Jack-Cherish/BiliShu (0.6.1) 二次开发的钉钉风格 B 站浏览器增强脚本，保留钉钉、飞书与企业微信三套主题及 B 站原生视频、搜索与评论能力。",
     match: APPROVED_MATCHES,
@@ -10696,6 +13269,950 @@ SOFTWARE.
     };
   }
 
+  // src/core/virtual-chat-store.js
+  var VIRTUAL_CHAT_SCHEMA_VERSION = 1;
+  var VIRTUAL_CHAT_KEY_PREFIX = "dingbili-vchat-v1";
+  var MAX_LOCAL_MESSAGES = 100;
+  var MAX_LOCAL_TEXT_UNITS = 5e3;
+  var LOCAL_MESSAGE_ROLE = "self";
+  var LOCAL_MESSAGE_SOURCE = "local-simulated";
+  var STORAGE_STATUS_PERSISTED = "persisted";
+  var STORAGE_STATUS_MEMORY_ONLY = "memory-only";
+  var DEFAULT_SITE_ID = "bilibili";
+  var VIRTUAL_CHAT_ID_PATTERN = /^(?:fake|vchat|local):[^\s]+$/;
+  function isHighSurrogate(code) {
+    return code >= 55296 && code <= 56319;
+  }
+  function isLowSurrogate(code) {
+    return code >= 56320 && code <= 57343;
+  }
+  function normalizeSiteId(siteId) {
+    const raw = String(siteId ?? "").trim().toLowerCase().replace(/[:\s]+/g, "_");
+    return raw || DEFAULT_SITE_ID;
+  }
+  function normalizeOrigin(origin) {
+    const raw = String(origin ?? "").trim();
+    if (!raw || raw === "null") return "";
+    return raw;
+  }
+  function resolvePositiveInt(value, fallback) {
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  }
+  function defaultFormatTime(timestamp) {
+    const d = new Date(timestamp);
+    if (Number.isNaN(d.getTime())) return "";
+    try {
+      return d.toLocaleTimeString("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+    } catch {
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+  }
+  function createInstanceToken() {
+    try {
+      if (typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      }
+      if (typeof globalThis.crypto?.getRandomValues === "function") {
+        const bytes = new Uint8Array(6);
+        globalThis.crypto.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    } catch {
+    }
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  }
+  function classifyStorageError(err, fallbackReason = "storage-unavailable") {
+    const name = String(err?.name || "");
+    const message = String(err?.message || "");
+    const code = Number(err?.code);
+    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" || code === 22 || code === 1014 || /quota/i.test(message)) {
+      return "quota-exceeded";
+    }
+    if (name === "SecurityError" || /security|denied|disabled|unavailable|blocked/i.test(message)) {
+      return "storage-unavailable";
+    }
+    return fallbackReason;
+  }
+  function isValidVirtualChatId(chatId) {
+    if (typeof chatId !== "string") return false;
+    const trimmed = chatId.trim();
+    if (!trimmed || trimmed !== chatId) return false;
+    return VIRTUAL_CHAT_ID_PATTERN.test(trimmed);
+  }
+  function normalizeLocalMessageText(text2, maxTextUnits = MAX_LOCAL_TEXT_UNITS) {
+    const limit = Number.isInteger(maxTextUnits) && maxTextUnits >= 0 ? maxTextUnits : MAX_LOCAL_TEXT_UNITS;
+    if (limit === 0) return "";
+    const trimmed = String(text2 ?? "").trim();
+    if (!trimmed) return "";
+    if (trimmed.length <= limit) return trimmed;
+    let end = limit;
+    if (end > 0 && isHighSurrogate(trimmed.charCodeAt(end - 1)) && isLowSurrogate(trimmed.charCodeAt(end))) {
+      end -= 1;
+    }
+    return trimmed.slice(0, end);
+  }
+  function buildVirtualChatKey({
+    siteId = DEFAULT_SITE_ID,
+    chatId = "",
+    prefix = VIRTUAL_CHAT_KEY_PREFIX
+  } = {}) {
+    const cleanPrefix = String(prefix || VIRTUAL_CHAT_KEY_PREFIX).trim() || VIRTUAL_CHAT_KEY_PREFIX;
+    const cleanSiteId = normalizeSiteId(siteId);
+    if (!isValidVirtualChatId(chatId)) {
+      return "";
+    }
+    return `${cleanPrefix}:${cleanSiteId}:${chatId}`;
+  }
+  function parseVirtualChatKey(key, { prefix = VIRTUAL_CHAT_KEY_PREFIX } = {}) {
+    if (typeof key !== "string") return null;
+    const cleanPrefix = String(prefix || VIRTUAL_CHAT_KEY_PREFIX).trim() || VIRTUAL_CHAT_KEY_PREFIX;
+    const head = `${cleanPrefix}:`;
+    if (!key.startsWith(head)) return null;
+    const rest = key.slice(head.length);
+    const sep = rest.indexOf(":");
+    if (sep <= 0) return null;
+    const siteId = rest.slice(0, sep);
+    const chatId = rest.slice(sep + 1);
+    if (!siteId || !isValidVirtualChatId(chatId)) return null;
+    return { prefix: cleanPrefix, siteId, chatId };
+  }
+  function cloneMessage(msg) {
+    return {
+      id: msg.id,
+      text: msg.text,
+      time: msg.time,
+      createdAt: msg.createdAt,
+      role: LOCAL_MESSAGE_ROLE,
+      source: LOCAL_MESSAGE_SOURCE
+    };
+  }
+  function sanitizeStoredMessage(raw, maxTextUnits, formatTimeFn) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (raw.role !== LOCAL_MESSAGE_ROLE || raw.source !== LOCAL_MESSAGE_SOURCE) return null;
+    if (typeof raw.id !== "string" || !raw.id.trim()) return null;
+    const text2 = normalizeLocalMessageText(raw.text, maxTextUnits);
+    if (!text2) return null;
+    const createdAt = Number.isFinite(raw.createdAt) && raw.createdAt >= 0 ? raw.createdAt : 0;
+    const time = typeof raw.time === "string" && raw.time.trim() ? raw.time.trim() : formatTimeFn(createdAt);
+    return {
+      id: raw.id.trim(),
+      text: text2,
+      time,
+      createdAt,
+      role: LOCAL_MESSAGE_ROLE,
+      source: LOCAL_MESSAGE_SOURCE
+    };
+  }
+  function mergeAndBoundMessages(baseList, incomingList, maxMessages) {
+    const byId = /* @__PURE__ */ new Map();
+    let order = 0;
+    const pushAll = (list) => {
+      for (const item of list) {
+        if (!item || !item.id) continue;
+        if (byId.has(item.id)) continue;
+        byId.set(item.id, { item: cloneMessage(item), order });
+        order += 1;
+      }
+    };
+    pushAll(baseList);
+    pushAll(incomingList);
+    const combined = Array.from(byId.values());
+    combined.sort((a, b) => {
+      if (a.item.createdAt !== b.item.createdAt) {
+        return a.item.createdAt - b.item.createdAt;
+      }
+      return a.order - b.order;
+    });
+    const totalBeforeCap = combined.length;
+    const sliced = totalBeforeCap > maxMessages ? combined.slice(totalBeforeCap - maxMessages) : combined;
+    return {
+      messages: sliced.map((entry) => entry.item),
+      evictedCount: Math.max(0, totalBeforeCap - sliced.length)
+    };
+  }
+  function parsePersistedRecord(rawValue, {
+    expectedSiteId = "",
+    expectedChatId = "",
+    expectedOrigin = "",
+    maxMessages = MAX_LOCAL_MESSAGES,
+    maxTextUnits = MAX_LOCAL_TEXT_UNITS,
+    formatTime = defaultFormatTime
+  } = {}) {
+    if (rawValue == null || rawValue === "") {
+      return { valid: true, empty: true, updatedAt: null, messages: [] };
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawValue);
+    } catch {
+      return { valid: false, empty: false, reason: "corrupted-json", updatedAt: null, messages: [] };
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { valid: false, empty: false, reason: "invalid-shape", updatedAt: null, messages: [] };
+    }
+    const version = parsed.schemaVersion ?? parsed.version;
+    if (version !== VIRTUAL_CHAT_SCHEMA_VERSION) {
+      return { valid: false, empty: false, reason: "unsupported-schema-version", updatedAt: null, messages: [] };
+    }
+    if (expectedSiteId && parsed.siteId && normalizeSiteId(parsed.siteId) !== expectedSiteId) {
+      return { valid: false, empty: false, reason: "site-mismatch", updatedAt: null, messages: [] };
+    }
+    if (expectedChatId && parsed.chatId && parsed.chatId !== expectedChatId) {
+      return { valid: false, empty: false, reason: "chat-mismatch", updatedAt: null, messages: [] };
+    }
+    const recordOrigin = normalizeOrigin(parsed.origin);
+    if (expectedOrigin && recordOrigin && recordOrigin !== expectedOrigin) {
+      return { valid: false, empty: false, reason: "origin-mismatch", updatedAt: null, messages: [] };
+    }
+    if (!Array.isArray(parsed.messages)) {
+      return { valid: false, empty: false, reason: "invalid-messages", updatedAt: null, messages: [] };
+    }
+    const clean = [];
+    for (const rawMsg of parsed.messages) {
+      const sanitized = sanitizeStoredMessage(rawMsg, maxTextUnits, formatTime);
+      if (sanitized) clean.push(sanitized);
+    }
+    const { messages } = mergeAndBoundMessages([], clean, maxMessages);
+    const updatedAt = Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : null;
+    return {
+      valid: true,
+      empty: false,
+      updatedAt,
+      messages
+    };
+  }
+  function subscribeStorageSync(win, onChange, {
+    siteId = DEFAULT_SITE_ID,
+    origin = "",
+    prefix = VIRTUAL_CHAT_KEY_PREFIX,
+    storage = null,
+    maxMessages = MAX_LOCAL_MESSAGES,
+    maxTextUnits = MAX_LOCAL_TEXT_UNITS,
+    formatTime = defaultFormatTime
+  } = {}) {
+    if (!win || typeof win.addEventListener !== "function" || typeof win.removeEventListener !== "function" || typeof onChange !== "function") {
+      return () => {
+      };
+    }
+    const normalizedSiteId = normalizeSiteId(siteId);
+    const resolvedOrigin = normalizeOrigin(origin || win?.location?.origin || "");
+    const resolvedMaxMessages = resolvePositiveInt(maxMessages, MAX_LOCAL_MESSAGES);
+    const resolvedMaxTextUnits = resolvePositiveInt(maxTextUnits, MAX_LOCAL_TEXT_UNITS);
+    const handler = (event) => {
+      if (!event || typeof event !== "object") return;
+      if (storage && event.storageArea != null && event.storageArea !== storage) return;
+      if (event.key === null) {
+        try {
+          onChange({
+            type: "clear",
+            key: null,
+            chatId: null,
+            siteId: normalizedSiteId,
+            messages: [],
+            event
+          });
+        } catch {
+        }
+        return;
+      }
+      const parsedKey = parseVirtualChatKey(event.key, { prefix });
+      if (!parsedKey || parsedKey.siteId !== normalizedSiteId) return;
+      const isRemoved = event.newValue === null || event.newValue === void 0;
+      const record = isRemoved ? { valid: true, empty: true, updatedAt: null, messages: [] } : parsePersistedRecord(event.newValue, {
+        expectedSiteId: normalizedSiteId,
+        expectedChatId: parsedKey.chatId,
+        expectedOrigin: resolvedOrigin,
+        maxMessages: resolvedMaxMessages,
+        maxTextUnits: resolvedMaxTextUnits,
+        formatTime
+      });
+      if (!isRemoved && !record.valid && (record.reason === "origin-mismatch" || record.reason === "site-mismatch" || record.reason === "chat-mismatch")) {
+        return;
+      }
+      try {
+        onChange({
+          type: isRemoved ? "remove" : "update",
+          key: event.key,
+          chatId: parsedKey.chatId,
+          siteId: normalizedSiteId,
+          valid: record.valid,
+          messages: record.messages.map(cloneMessage),
+          updatedAt: record.updatedAt,
+          event
+        });
+      } catch {
+      }
+    };
+    let active = true;
+    win.addEventListener("storage", handler);
+    return () => {
+      if (!active) return;
+      active = false;
+      try {
+        win.removeEventListener("storage", handler);
+      } catch {
+      }
+    };
+  }
+  function createVirtualChatStore({
+    storage,
+    win = typeof window !== "undefined" ? window : null,
+    siteId = DEFAULT_SITE_ID,
+    origin = "",
+    maxMessages = MAX_LOCAL_MESSAGES,
+    maxTextUnits = MAX_LOCAL_TEXT_UNITS,
+    allowedChatIds = null,
+    presets = null,
+    now = () => Date.now(),
+    idGenerator = null,
+    formatTime = defaultFormatTime
+  } = {}) {
+    const hasExplicitStorage = storage !== void 0;
+    const normalizedSiteId = normalizeSiteId(siteId);
+    const resolvedOrigin = normalizeOrigin(origin || win?.location?.origin || "");
+    const resolvedMaxMessages = resolvePositiveInt(maxMessages, MAX_LOCAL_MESSAGES);
+    const resolvedMaxTextUnits = resolvePositiveInt(maxTextUnits, MAX_LOCAL_TEXT_UNITS);
+    const allowedSet = allowedChatIds ? new Set(Array.from(allowedChatIds, (id) => String(id))) : null;
+    const presetMap = /* @__PURE__ */ new Map();
+    if (Array.isArray(presets)) {
+      for (const p of presets) {
+        if (p && typeof p.id === "string" && isValidVirtualChatId(p.id)) {
+          presetMap.set(p.id, { ...p });
+        }
+      }
+    }
+    const instanceToken = createInstanceToken();
+    let localSeq = 0;
+    const cacheMap = /* @__PURE__ */ new Map();
+    const pendingMemoryMap = /* @__PURE__ */ new Map();
+    const updatedAtMap = /* @__PURE__ */ new Map();
+    const chatStatusMap = /* @__PURE__ */ new Map();
+    let globalStorageError = "";
+    function isChatAllowed(chatId) {
+      if (!isValidVirtualChatId(chatId)) return false;
+      if (allowedSet && !allowedSet.has(chatId)) return false;
+      return true;
+    }
+    function getStorageKey(chatId) {
+      if (!isChatAllowed(chatId)) return "";
+      return buildVirtualChatKey({
+        siteId: normalizedSiteId,
+        chatId,
+        prefix: VIRTUAL_CHAT_KEY_PREFIX
+      });
+    }
+    function getLiveStorage() {
+      if (hasExplicitStorage) {
+        if (storage && typeof storage.getItem === "function" && typeof storage.setItem === "function") {
+          return { ok: true, storage, reason: "" };
+        }
+        return { ok: false, storage: null, reason: "storage-unavailable" };
+      }
+      if (!win) {
+        return { ok: false, storage: null, reason: "storage-unavailable" };
+      }
+      try {
+        const candidate = win.localStorage;
+        if (candidate && typeof candidate.getItem === "function" && typeof candidate.setItem === "function") {
+          return { ok: true, storage: candidate, reason: "" };
+        }
+        return { ok: false, storage: null, reason: "storage-unavailable" };
+      } catch (err) {
+        return { ok: false, storage: null, reason: classifyStorageError(err, "storage-unavailable") };
+      }
+    }
+    function markChatDegraded(chatId, reason) {
+      globalStorageError = reason;
+      if (chatId) {
+        chatStatusMap.set(chatId, {
+          status: STORAGE_STATUS_MEMORY_ONLY,
+          persisted: false,
+          available: false,
+          reason
+        });
+      }
+    }
+    function markChatPersisted(chatId) {
+      if (chatId) {
+        chatStatusMap.set(chatId, {
+          status: STORAGE_STATUS_PERSISTED,
+          persisted: true,
+          available: true,
+          reason: ""
+        });
+      }
+      if (pendingMemoryMap.size === 0) {
+        globalStorageError = "";
+      }
+    }
+    function readLivePersisted(chatId) {
+      const key = getStorageKey(chatId);
+      if (!key) {
+        return { ok: false, key: "", raw: null, messages: [], updatedAt: null, reason: "invalid-chat-id" };
+      }
+      const handle = getLiveStorage();
+      if (!handle.ok) {
+        markChatDegraded(chatId, handle.reason);
+        return { ok: false, key, raw: null, messages: [], updatedAt: null, reason: handle.reason };
+      }
+      let raw = null;
+      try {
+        raw = handle.storage.getItem(key);
+      } catch (err) {
+        const reason = classifyStorageError(err, "storage-read-failed");
+        markChatDegraded(chatId, reason);
+        return { ok: false, key, raw: null, messages: [], updatedAt: null, reason };
+      }
+      const parsed = parsePersistedRecord(raw, {
+        expectedSiteId: normalizedSiteId,
+        expectedChatId: chatId,
+        expectedOrigin: resolvedOrigin,
+        maxMessages: resolvedMaxMessages,
+        maxTextUnits: resolvedMaxTextUnits,
+        formatTime
+      });
+      return {
+        ok: true,
+        key,
+        raw,
+        messages: parsed.messages,
+        updatedAt: parsed.updatedAt,
+        reason: parsed.valid ? "" : parsed.reason || ""
+      };
+    }
+    function generateMessageId(createdAt) {
+      localSeq += 1;
+      if (typeof idGenerator === "function") {
+        const custom = String(idGenerator({ createdAt, seq: localSeq, instanceToken }) || "").trim();
+        if (custom) return custom;
+      }
+      return `vchat-${createdAt}-${instanceToken}-${localSeq}`;
+    }
+    function buildStatusObject(chatId) {
+      const key = chatId ? getStorageKey(chatId) : null;
+      if (chatId) {
+        const pending = pendingMemoryMap.get(chatId) || [];
+        const existing = chatStatusMap.get(chatId);
+        if (existing && existing.status === STORAGE_STATUS_MEMORY_ONLY) {
+          return {
+            status: STORAGE_STATUS_MEMORY_ONLY,
+            persisted: false,
+            available: false,
+            reason: existing.reason,
+            key,
+            chatId,
+            siteId: normalizedSiteId,
+            origin: resolvedOrigin,
+            schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+            memoryFallbackCount: pending.length
+          };
+        }
+        const handle2 = getLiveStorage();
+        if (!handle2.ok) {
+          markChatDegraded(chatId, handle2.reason);
+          return {
+            status: STORAGE_STATUS_MEMORY_ONLY,
+            persisted: false,
+            available: false,
+            reason: handle2.reason,
+            key,
+            chatId,
+            siteId: normalizedSiteId,
+            origin: resolvedOrigin,
+            schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+            memoryFallbackCount: pending.length
+          };
+        }
+        if (!existing && key) {
+          try {
+            handle2.storage.getItem(key);
+          } catch (err) {
+            const reason = classifyStorageError(err, "storage-read-failed");
+            markChatDegraded(chatId, reason);
+            return {
+              status: STORAGE_STATUS_MEMORY_ONLY,
+              persisted: false,
+              available: false,
+              reason,
+              key,
+              chatId,
+              siteId: normalizedSiteId,
+              origin: resolvedOrigin,
+              schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+              memoryFallbackCount: pending.length
+            };
+          }
+        }
+        return {
+          status: STORAGE_STATUS_PERSISTED,
+          persisted: true,
+          available: true,
+          reason: "",
+          key,
+          chatId,
+          siteId: normalizedSiteId,
+          origin: resolvedOrigin,
+          schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+          memoryFallbackCount: pending.length
+        };
+      }
+      let totalFallback = 0;
+      let firstDegradedReason = globalStorageError;
+      for (const [cid, list] of pendingMemoryMap.entries()) {
+        totalFallback += list.length;
+        if (!firstDegradedReason) {
+          firstDegradedReason = chatStatusMap.get(cid)?.reason || "storage-write-failed";
+        }
+      }
+      const handle = getLiveStorage();
+      if (!handle.ok) {
+        firstDegradedReason = firstDegradedReason || handle.reason;
+      } else if (!firstDegradedReason) {
+        try {
+          handle.storage.getItem(`${VIRTUAL_CHAT_KEY_PREFIX}:${normalizedSiteId}:__probe__`);
+        } catch (err) {
+          firstDegradedReason = classifyStorageError(err, "storage-read-failed");
+          globalStorageError = firstDegradedReason;
+        }
+      }
+      const isDegraded = Boolean(!handle.ok || totalFallback > 0 || firstDegradedReason);
+      return {
+        status: isDegraded ? STORAGE_STATUS_MEMORY_ONLY : STORAGE_STATUS_PERSISTED,
+        persisted: !isDegraded,
+        available: Boolean(handle.ok && !isDegraded),
+        reason: isDegraded ? firstDegradedReason : "",
+        key: null,
+        chatId: null,
+        siteId: normalizedSiteId,
+        origin: resolvedOrigin,
+        schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+        memoryFallbackCount: totalFallback
+      };
+    }
+    function getMessages(chatId) {
+      if (!isChatAllowed(chatId)) return [];
+      const live = readLivePersisted(chatId);
+      const pending = pendingMemoryMap.get(chatId) || [];
+      if (!live.ok) {
+        const fallback = cacheMap.get(chatId) || pending;
+        return fallback.map(cloneMessage);
+      }
+      const { messages } = mergeAndBoundMessages(live.messages, pending, resolvedMaxMessages);
+      cacheMap.set(chatId, messages);
+      if (live.updatedAt !== null) {
+        const lastCreated = messages.length ? messages[messages.length - 1].createdAt : null;
+        updatedAtMap.set(chatId, lastCreated != null ? Math.max(live.updatedAt, lastCreated) : live.updatedAt);
+      } else if (messages.length) {
+        updatedAtMap.set(chatId, messages[messages.length - 1].createdAt);
+      }
+      if (pending.length === 0 && chatStatusMap.get(chatId)?.status !== STORAGE_STATUS_MEMORY_ONLY) {
+        markChatPersisted(chatId);
+      }
+      return messages.map(cloneMessage);
+    }
+    function appendMessage(chatId, text2, meta = {}) {
+      if (!isChatAllowed(chatId)) {
+        const st = buildStatusObject(null);
+        return {
+          ok: false,
+          persisted: false,
+          storageStatus: st.status,
+          reason: "invalid-chat-id",
+          message: null,
+          messages: [],
+          truncated: false,
+          evictedCount: 0
+        };
+      }
+      const trimmed = String(text2 ?? "").trim();
+      const normalizedText = normalizeLocalMessageText(trimmed, resolvedMaxTextUnits);
+      if (!normalizedText) {
+        const currentMessages = getMessages(chatId);
+        const st = buildStatusObject(chatId);
+        return {
+          ok: false,
+          persisted: false,
+          storageStatus: st.status,
+          reason: "empty-message",
+          message: null,
+          messages: currentMessages,
+          truncated: false,
+          evictedCount: 0
+        };
+      }
+      const truncated = normalizedText.length < trimmed.length;
+      const rawNow = Number.isFinite(meta?.createdAt) && meta.createdAt >= 0 ? meta.createdAt : Number(now());
+      const createdAt = Number.isFinite(rawNow) ? rawNow : Date.now();
+      const msgId = typeof meta?.id === "string" && meta.id.trim() ? meta.id.trim() : generateMessageId(createdAt);
+      const msgTime = typeof meta?.time === "string" && meta.time.trim() ? meta.time.trim() : formatTime(createdAt);
+      const newMessage = {
+        id: msgId,
+        text: normalizedText,
+        time: msgTime,
+        createdAt,
+        role: LOCAL_MESSAGE_ROLE,
+        source: LOCAL_MESSAGE_SOURCE
+      };
+      const key = getStorageKey(chatId);
+      const pending = pendingMemoryMap.get(chatId) || [];
+      const live = readLivePersisted(chatId);
+      if (!live.ok) {
+        const base = cacheMap.get(chatId) || pending;
+        const { messages, evictedCount: evictedCount2 } = mergeAndBoundMessages(base, [newMessage], resolvedMaxMessages);
+        const nextPending = mergeAndBoundMessages(pending, [newMessage], resolvedMaxMessages).messages;
+        cacheMap.set(chatId, messages);
+        pendingMemoryMap.set(chatId, nextPending);
+        updatedAtMap.set(chatId, createdAt);
+        markChatDegraded(chatId, live.reason);
+        return {
+          ok: true,
+          persisted: false,
+          storageStatus: STORAGE_STATUS_MEMORY_ONLY,
+          reason: live.reason,
+          message: cloneMessage(newMessage),
+          messages: messages.map(cloneMessage),
+          truncated,
+          evictedCount: evictedCount2
+        };
+      }
+      const { messages: merged, evictedCount } = mergeAndBoundMessages(
+        live.messages,
+        [...pending, newMessage],
+        resolvedMaxMessages
+      );
+      const payload = {
+        schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+        version: VIRTUAL_CHAT_SCHEMA_VERSION,
+        siteId: normalizedSiteId,
+        origin: resolvedOrigin,
+        chatId,
+        updatedAt: createdAt,
+        messages: merged
+      };
+      const handle = getLiveStorage();
+      if (!handle.ok) {
+        const nextPending = mergeAndBoundMessages(pending, [newMessage], resolvedMaxMessages).messages;
+        cacheMap.set(chatId, merged);
+        pendingMemoryMap.set(chatId, nextPending);
+        updatedAtMap.set(chatId, createdAt);
+        markChatDegraded(chatId, handle.reason);
+        return {
+          ok: true,
+          persisted: false,
+          storageStatus: STORAGE_STATUS_MEMORY_ONLY,
+          reason: handle.reason,
+          message: cloneMessage(newMessage),
+          messages: merged.map(cloneMessage),
+          truncated,
+          evictedCount
+        };
+      }
+      try {
+        handle.storage.setItem(key, JSON.stringify(payload));
+        cacheMap.set(chatId, merged);
+        pendingMemoryMap.delete(chatId);
+        updatedAtMap.set(chatId, createdAt);
+        markChatPersisted(chatId);
+        return {
+          ok: true,
+          persisted: true,
+          storageStatus: STORAGE_STATUS_PERSISTED,
+          reason: "",
+          message: cloneMessage(newMessage),
+          messages: merged.map(cloneMessage),
+          truncated,
+          evictedCount
+        };
+      } catch (err) {
+        const reason = classifyStorageError(err, "storage-write-failed");
+        const nextPending = mergeAndBoundMessages(pending, [newMessage], resolvedMaxMessages).messages;
+        cacheMap.set(chatId, merged);
+        pendingMemoryMap.set(chatId, nextPending);
+        updatedAtMap.set(chatId, createdAt);
+        markChatDegraded(chatId, reason);
+        return {
+          ok: true,
+          persisted: false,
+          storageStatus: STORAGE_STATUS_MEMORY_ONLY,
+          reason,
+          message: cloneMessage(newMessage),
+          messages: merged.map(cloneMessage),
+          truncated,
+          evictedCount
+        };
+      }
+    }
+    function getStorageStatus(chatId = null) {
+      if (chatId != null && !isChatAllowed(chatId)) {
+        return {
+          status: STORAGE_STATUS_MEMORY_ONLY,
+          persisted: false,
+          available: false,
+          reason: "invalid-chat-id",
+          key: null,
+          chatId: String(chatId),
+          siteId: normalizedSiteId,
+          origin: resolvedOrigin,
+          schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+          memoryFallbackCount: 0
+        };
+      }
+      return buildStatusObject(chatId);
+    }
+    function getSummary(chatId) {
+      const key = getStorageKey(chatId);
+      const messages = getMessages(chatId);
+      const st = getStorageStatus(chatId);
+      const last = messages.length ? messages[messages.length - 1] : null;
+      const updatedAt = updatedAtMap.get(chatId) ?? (last ? last.createdAt : null);
+      return {
+        chatId: String(chatId ?? ""),
+        key: key || null,
+        siteId: normalizedSiteId,
+        origin: resolvedOrigin,
+        schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+        messageCount: messages.length,
+        maxMessages: resolvedMaxMessages,
+        maxTextUnits: resolvedMaxTextUnits,
+        lastMessage: last ? cloneMessage(last) : null,
+        lastText: last ? last.text : "",
+        lastTime: last ? last.time : "",
+        updatedAt,
+        storageStatus: st.status,
+        persisted: st.persisted,
+        reason: st.reason
+      };
+    }
+    function getDisplayMessages(chatId, presetOverride = null) {
+      if (!isChatAllowed(chatId)) return [];
+      const preset = presetOverride || presetMap.get(chatId) || null;
+      const userMessages = getMessages(chatId);
+      if (!preset) return userMessages;
+      const opening = {
+        id: `preset:${chatId}`,
+        author: String(preset.author || preset.name || ""),
+        text: String(preset.text ?? ""),
+        time: String(preset.time ?? ""),
+        role: "preset",
+        source: "static-template",
+        isPreset: true
+      };
+      return [opening, ...userMessages];
+    }
+    function clearConversation(chatId) {
+      if (!isChatAllowed(chatId)) {
+        return { ok: false, clearedStorage: false, reason: "invalid-chat-id" };
+      }
+      cacheMap.delete(chatId);
+      pendingMemoryMap.delete(chatId);
+      updatedAtMap.delete(chatId);
+      const key = getStorageKey(chatId);
+      const handle = getLiveStorage();
+      if (!handle.ok) {
+        markChatDegraded(chatId, handle.reason);
+        return { ok: true, clearedStorage: false, reason: handle.reason };
+      }
+      try {
+        if (typeof handle.storage.removeItem === "function") {
+          handle.storage.removeItem(key);
+        } else {
+          handle.storage.setItem(
+            key,
+            JSON.stringify({
+              schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+              version: VIRTUAL_CHAT_SCHEMA_VERSION,
+              siteId: normalizedSiteId,
+              origin: resolvedOrigin,
+              chatId,
+              updatedAt: Number(now()),
+              messages: []
+            })
+          );
+        }
+        markChatPersisted(chatId);
+        return { ok: true, clearedStorage: true, reason: "" };
+      } catch (err) {
+        const reason = classifyStorageError(err, "storage-write-failed");
+        markChatDegraded(chatId, reason);
+        return { ok: true, clearedStorage: false, reason };
+      }
+    }
+    function listKnownChatIds() {
+      const ids = /* @__PURE__ */ new Set();
+      for (const id of cacheMap.keys()) ids.add(id);
+      for (const id of pendingMemoryMap.keys()) ids.add(id);
+      for (const id of presetMap.keys()) ids.add(id);
+      const handle = getLiveStorage();
+      if (handle.ok) {
+        try {
+          const len = Number(handle.storage.length);
+          if (Number.isInteger(len) && len > 0 && typeof handle.storage.key === "function") {
+            for (let i = 0; i < len; i += 1) {
+              const k = handle.storage.key(i);
+              const parsed = parseVirtualChatKey(k, { prefix: VIRTUAL_CHAT_KEY_PREFIX });
+              if (parsed && parsed.siteId === normalizedSiteId && isChatAllowed(parsed.chatId)) {
+                ids.add(parsed.chatId);
+              }
+            }
+          }
+        } catch {
+        }
+      }
+      return Array.from(ids).sort();
+    }
+    function listConversations(presetsOverride = null) {
+      const sourcePresets = Array.isArray(presetsOverride) ? presetsOverride : Array.from(presetMap.values());
+      return sourcePresets.filter((p) => p && isChatAllowed(p.id)).map((p) => {
+        const summary = getSummary(p.id);
+        return {
+          ...p,
+          isLocal: true,
+          preview: summary.lastMessage ? summary.lastText : p.preview,
+          time: summary.lastMessage ? summary.lastTime : p.time,
+          userMessageCount: summary.messageCount,
+          storageStatus: summary.storageStatus,
+          persisted: summary.persisted
+        };
+      });
+    }
+    function storeSubscribeStorageSync(winOrOnChange, maybeOnChange) {
+      const targetWin = typeof winOrOnChange === "function" ? win : winOrOnChange || win;
+      const onChange = typeof winOrOnChange === "function" ? winOrOnChange : maybeOnChange;
+      if (typeof onChange !== "function") return () => {
+      };
+      const handle = getLiveStorage();
+      return subscribeStorageSync(
+        targetWin,
+        (detail) => {
+          if (detail.type === "clear") {
+            for (const cid of Array.from(cacheMap.keys())) {
+              const pending2 = pendingMemoryMap.get(cid) || [];
+              if (pending2.length) {
+                cacheMap.set(cid, pending2.map(cloneMessage));
+              } else {
+                cacheMap.delete(cid);
+                updatedAtMap.delete(cid);
+              }
+            }
+            onChange({
+              ...detail,
+              storageStatus: getStorageStatus()
+            });
+            return;
+          }
+          const { chatId } = detail;
+          if (!isChatAllowed(chatId)) return;
+          const pending = pendingMemoryMap.get(chatId) || [];
+          let syncedMessages = [];
+          let syncedUpdatedAt = detail.updatedAt ?? null;
+          if (detail.type === "remove") {
+            syncedMessages = pending.map(cloneMessage);
+          } else {
+            const live = readLivePersisted(chatId);
+            const base = live.ok && live.raw !== null ? live.messages : detail.messages;
+            syncedMessages = mergeAndBoundMessages(base, pending, resolvedMaxMessages).messages;
+            if (live.ok && live.updatedAt !== null) {
+              syncedUpdatedAt = live.updatedAt;
+            }
+          }
+          cacheMap.set(chatId, syncedMessages);
+          if (syncedUpdatedAt !== null) {
+            updatedAtMap.set(chatId, syncedUpdatedAt);
+          } else if (syncedMessages.length) {
+            updatedAtMap.set(chatId, syncedMessages[syncedMessages.length - 1].createdAt);
+          } else {
+            updatedAtMap.delete(chatId);
+          }
+          const chatStatus = getStorageStatus(chatId);
+          const summary = {
+            chatId,
+            key: detail.key,
+            siteId: normalizedSiteId,
+            origin: resolvedOrigin,
+            schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+            messageCount: syncedMessages.length,
+            maxMessages: resolvedMaxMessages,
+            maxTextUnits: resolvedMaxTextUnits,
+            lastMessage: syncedMessages.length ? cloneMessage(syncedMessages[syncedMessages.length - 1]) : null,
+            lastText: syncedMessages.length ? syncedMessages[syncedMessages.length - 1].text : "",
+            lastTime: syncedMessages.length ? syncedMessages[syncedMessages.length - 1].time : "",
+            updatedAt: updatedAtMap.get(chatId) ?? null,
+            storageStatus: chatStatus.status,
+            persisted: chatStatus.persisted,
+            reason: chatStatus.reason
+          };
+          onChange({
+            ...detail,
+            messages: syncedMessages.map(cloneMessage),
+            summary,
+            storageStatus: chatStatus
+          });
+        },
+        {
+          siteId: normalizedSiteId,
+          origin: resolvedOrigin,
+          prefix: VIRTUAL_CHAT_KEY_PREFIX,
+          storage: handle.ok ? handle.storage : null,
+          maxMessages: resolvedMaxMessages,
+          maxTextUnits: resolvedMaxTextUnits,
+          formatTime
+        }
+      );
+    }
+    function getDiagnostics() {
+      const overall = buildStatusObject(null);
+      const chats = {};
+      for (const cid of listKnownChatIds()) {
+        const s = getSummary(cid);
+        chats[cid] = {
+          count: s.messageCount,
+          storageStatus: s.storageStatus,
+          persisted: s.persisted,
+          reason: s.reason,
+          updatedAt: s.updatedAt
+        };
+      }
+      return {
+        schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+        keyPrefix: VIRTUAL_CHAT_KEY_PREFIX,
+        siteId: normalizedSiteId,
+        origin: resolvedOrigin,
+        maxMessages: resolvedMaxMessages,
+        maxTextUnits: resolvedMaxTextUnits,
+        storageStatus: overall.status,
+        persisted: overall.persisted,
+        reason: overall.reason,
+        memoryFallbackCount: overall.memoryFallbackCount,
+        chats
+      };
+    }
+    return {
+      schemaVersion: VIRTUAL_CHAT_SCHEMA_VERSION,
+      keyPrefix: VIRTUAL_CHAT_KEY_PREFIX,
+      siteId: normalizedSiteId,
+      origin: resolvedOrigin,
+      maxMessages: resolvedMaxMessages,
+      maxTextUnits: resolvedMaxTextUnits,
+      getStorageKey,
+      appendMessage,
+      getMessages,
+      getDisplayMessages,
+      getStorageStatus,
+      getSummary,
+      clearConversation,
+      listKnownChatIds,
+      listConversations,
+      subscribeStorageSync: storeSubscribeStorageSync,
+      getDiagnostics
+    };
+  }
+
   // src/sites/bilibili/host-styles.js
   var CSS_XHS_HOST = `
 /* 小红书宿主：藏原生壳，信息流移入后台当数据源，聊天用 IM 自绘三栏面板 */
@@ -11339,29 +14856,24 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       return null;
     }
   }
-  function collectShadowReplies(doc) {
+  function collectShadowReplies(doc, videoIdStr = "") {
     const host = doc?.querySelector?.("bili-comments");
-    if (!host?.shadowRoot) return [];
-    const rows = [];
-    const seen = /* @__PURE__ */ new Set();
-    const walk = (root) => {
-      if (!root?.querySelectorAll) return;
-      for (const el of root.querySelectorAll("[data-rpid], bili-comment-renderer")) {
-        const id = el.getAttribute?.("data-rpid") || el.shadowRoot?.querySelector?.("[data-rpid]")?.getAttribute?.("data-rpid") || "";
-        const author = el.querySelector?.(".user-name, #user-name")?.textContent?.trim() || el.shadowRoot?.querySelector?.(".user-name, #user-name")?.textContent?.trim() || "评论用户";
-        const body = el.querySelector?.(".reply-content, #content")?.textContent?.trim() || el.shadowRoot?.querySelector?.(".reply-content, #content")?.textContent?.trim() || "";
-        const key = id || `${author}:${body}`;
-        if (body && !seen.has(key)) {
-          seen.add(key);
-          rows.push({ id: key, author, text: body, time: "" });
-        }
-      }
-      for (const child of root.querySelectorAll("*")) {
-        if (child.shadowRoot) walk(child.shadowRoot);
-      }
-    };
-    walk(host.shadowRoot);
-    return rows;
+    if (!host) return [];
+    const extracted = extractCommentRecordsFromHost(host, { videoId: videoIdStr });
+    return extracted.roots.map((r) => ({
+      id: r.commentKey,
+      commentKey: r.commentKey,
+      rpid: r.rpid,
+      author: r.authorName,
+      text: r.bodyText || r.contentText,
+      contentText: r.contentText,
+      time: r.time,
+      images: r.images,
+      emojis: r.emojis,
+      historicalQuote: r.historicalQuote,
+      identityConfidence: r.identityConfidence,
+      subReplies: r.subReplies || []
+    }));
   }
   function createBilibiliSiteAdapter({
     win = typeof window !== "undefined" ? window : globalThis,
@@ -11371,6 +14883,11 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
     let revision = 0;
     let activePlayerRecord = null;
     let activeEditorRecord = null;
+    const commentsManager = createCommentsManager({
+      doc,
+      win,
+      getHost: () => doc?.querySelector?.("bili-comments") || null
+    });
     function match(urlOrLocation) {
       const u = toUrl(urlOrLocation);
       if (!u) return false;
@@ -11579,18 +15096,44 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
         }
       }
       const pin = route?.kind === "video" ? readCurrentVideo() : null;
-      const detail = pin ? {
-        pin: {
-          id: pin.id,
-          contentId: pin.id,
-          targetUrl: pin.href,
-          title: pin.text,
-          text: pin.text,
-          author: pin.name,
-          viewCount: pin.viewCount
-        },
-        replies: collectShadowReplies(doc)
-      } : null;
+      let detail = null;
+      if (pin) {
+        commentsManager.setActiveVideo(pin.id);
+        const scanned = commentsManager.scanComments({ videoId: pin.id });
+        const replies = scanned.roots.length ? scanned.roots.map((r) => ({
+          id: r.commentKey,
+          commentKey: r.commentKey,
+          rpid: r.rpid,
+          author: r.authorName,
+          text: r.bodyText || r.contentText,
+          contentText: r.contentText,
+          time: r.time,
+          images: r.images,
+          emojis: r.emojis,
+          historicalQuote: r.historicalQuote,
+          identityConfidence: r.identityConfidence,
+          recycled: r.recycled,
+          subReplies: r.subReplies || [],
+          subPagination: r.subPagination
+        })) : collectShadowReplies(doc, pin.id);
+        detail = {
+          pin: {
+            id: pin.id,
+            contentId: pin.id,
+            targetUrl: pin.href,
+            title: pin.text,
+            text: pin.text,
+            author: pin.name,
+            viewCount: pin.viewCount
+          },
+          replies,
+          pagination: {
+            main: scanned.mainPagination,
+            sub: scanned.subPagination,
+            mainLabel: formatPaginationLabel(scanned.mainPagination)
+          }
+        };
+      }
       let activeConversationId = "explore";
       if (route?.kind === "channel" && route.channelId) activeConversationId = route.channelId;
       else if (route?.kind === "search") activeConversationId = "search";
@@ -11686,6 +15229,16 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       }
       if (intent.type === "reply" || intent.type === "cancelReply") {
         return createActionResult("pending", { reason: "delegated-to-native-editor" });
+      }
+      if (intent.type === "loadMoreComments" || intent.type === "retryComments") {
+        const fn = intent.type === "retryComments" ? commentsManager.retryRoot : commentsManager.loadMoreRoot;
+        fn();
+        return createActionResult("pending", { reason: "comment-root-pagination-started" });
+      }
+      if (intent.type === "loadMoreSubReplies" || intent.type === "retrySubReplies") {
+        const fn = intent.type === "retrySubReplies" ? commentsManager.retrySub : commentsManager.loadMoreSub;
+        fn(intent.commentKey || intent.id || "");
+        return createActionResult("pending", { reason: "comment-sub-pagination-started" });
       }
       return createActionResult("unavailable", { reason: `unsupported-intent:${intent.type}` });
     }
@@ -11809,6 +15362,18 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       origin: currentOrigin,
       defaultSkin: DEFAULT_SKIN_ID2
     });
+    const virtualChatStore = createVirtualChatStore({
+      win: window,
+      siteId: activeSiteAdapter.id,
+      origin: currentOrigin,
+      allowedChatIds: COLLEAGUES.map((c) => c.id),
+      presets: COLLEAGUES
+    });
+    let localSendCount = 0;
+    let lastLocalSendResult = null;
+    let publicWriteCount = 0;
+    let lastObservedPublishResult = null;
+    let delegatingPublishFromManager = false;
     const ownership = createDocumentOwnership(document);
     let lifecycle = null;
     let activeSessionScope = null;
@@ -12253,7 +15818,7 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
     }
     function refreshHomeFeed({ allowReloadFallback = false } = {}) {
       const btn = [...document.querySelectorAll("button")].find(
-        (b) => !b.closest(SHELL_IGNORE_SELECTOR) && b.textContent.replace(/\s+/g, "") === "换一换"
+        (b) => !b.closest(SHELL_IGNORE_SELECTOR2) && b.textContent.replace(/\s+/g, "") === "换一换"
       );
       clearBatchFallbackTimer();
       const feedCol = document.querySelector(".im-feed-col");
@@ -12829,7 +16394,6 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       }
     }
     let active$1 = null;
-    const messages = /* @__PURE__ */ new Map();
     function changed() {
       document.dispatchEvent(new Event("bilishu-colleague-change"));
     }
@@ -12852,31 +16416,83 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
       for (const [el, inert] of old.inert) if (el.isConnected) el.inert = inert;
       changed();
     }
-    function row(name, text2, time, self = false) {
-      return `<div class="im-colleague-message${self ? " me" : ""}">${personAvatarHtml("im-msg-avatar", name, "", name, true)}<div><div class="im-colleague-author">${escapeHtml(name)} <time>${escapeHtml(time)}</time></div><div class="im-colleague-bubble">${escapeHtml(text2).replace(/\n/g, "<br>")}</div></div></div>`;
+    function formatStorageDegradeReason(reason) {
+      if (reason === "quota-exceeded") return "存储配额已满";
+      if (reason === "storage-unavailable") return "浏览器存储不可用";
+      if (reason === "storage-write-failed") return "本地写入失败";
+      if (reason === "storage-read-failed") return "本地读取失败";
+      return reason || "本地存储不可用";
+    }
+    function renderColleagueStorageBanner(pane, status) {
+      const banner = pane.querySelector(".im-colleague-storage-banner");
+      const note = pane.querySelector(".im-colleague-compose small");
+      const isMemoryOnly = Boolean(status && status.status === "memory-only");
+      if (banner) {
+        banner.dataset.storageStatus = isMemoryOnly ? "memory-only" : "persisted";
+        if (isMemoryOnly) {
+          banner.hidden = false;
+          banner.dataset.storageReason = status.reason || "storage-unavailable";
+          banner.textContent = `本地存储降级（${formatStorageDegradeReason(status.reason)}）：当前聊天记录仅在本次页面内存可见，刷新或重启后无法恢复，不会发送至 B 站。`;
+        } else {
+          banner.hidden = true;
+          banner.removeAttribute("data-storage-reason");
+          banner.textContent = "";
+        }
+      }
+      if (note) {
+        note.textContent = isMemoryOnly ? "本地模拟 · 仅本次内存可见（存储降级，不触发原站写入）" : "本地模拟会话 · 仅保存在当前浏览器与站点，不触发原站写入";
+      }
+    }
+    function colleagueRow({ id = "", name, text: text2, time, self = false, isPreset = false }) {
+      const badge = '<span class="im-local-badge" data-local-simulated="1">本地模拟</span>';
+      const authorMeta = self ? `${badge}${escapeHtml(name)} <time>${escapeHtml(time)}</time>` : `${escapeHtml(name)} <time>${escapeHtml(time)}</time>${badge}`;
+      return `<div class="im-colleague-message${self ? " me" : ""}" data-local-simulated="1"${isPreset ? ' data-preset="1"' : ' data-source="local-simulated"'} data-msg-id="${escapeHtml(id)}">${personAvatarHtml("im-msg-avatar", name, "", name, true)}<div><div class="im-colleague-author">${authorMeta}</div><div class="im-colleague-bubble">${escapeHtml(text2).replace(/\n/g, "<br>")}</div></div></div>`;
     }
     function openColleagueChat(id) {
       const data = COLLEAGUES.find((c) => c.id === id), panel = document.querySelector(".im-chat-panel");
       if (!data || !panel) return;
       if ((active$1 == null ? void 0 : active$1.id) === id) return;
       closeColleagueChat();
-      closeImVideoModal();
+      if (activeVideoModal) closeImVideoModal();
       const pane = document.createElement("section");
       pane.className = "im-colleague-view";
       pane.dataset.id = id;
+      pane.dataset.localSimulated = "1";
       pane.setAttribute("aria-label", data.name);
-      pane.innerHTML = `<header><div>${personAvatarHtml("im-msg-avatar", data.author, "", id, true)}<strong>${escapeHtml(displayTitle(id, data.name))}</strong></div><button class="im-colleague-close" aria-label="返回视频会话">×</button></header><div class="im-colleague-history"></div><form class="im-colleague-compose"><textarea aria-label="本地会话输入" placeholder="发送给 ${escapeHtml(data.name)}"></textarea><div><small>仅本地模拟会话</small><button type="submit">发送</button></div></form>`;
+      pane.innerHTML = `<header><div>${personAvatarHtml("im-msg-avatar", data.author, "", id, true)}<strong>${escapeHtml(displayTitle(id, data.name))}</strong><span class="im-local-badge" data-local-simulated="1">本地模拟</span></div><button type="button" class="im-colleague-close" aria-label="返回视频会话">×</button></header><div class="im-colleague-storage-banner" role="status" data-storage-status="persisted" hidden></div><div class="im-colleague-history"></div><form class="im-colleague-compose"><textarea aria-label="本地会话输入" placeholder="发送给 ${escapeHtml(data.name)}"></textarea><div><small>本地模拟会话 · 仅保存在当前浏览器与站点，不触发原站写入</small><button type="submit">发送</button></div></form>`;
       const inert = [...panel.children].map((el) => [el, el.inert]);
       inert.forEach(([el]) => {
         el.inert = true;
       });
       panel.append(pane);
-      active$1 = { id, pane, inert };
+      let imeComposing = false;
       function render() {
         const body = pane.querySelector(".im-colleague-history");
-        body.innerHTML = row(data.author, data.text, data.time) + (messages.get(id) || []).map((m) => row("我", m.text, m.time, true)).join("");
+        const userMsgs = virtualChatStore.getMessages(id);
+        const storageStatus = virtualChatStore.getStorageStatus(id);
+        const presetHtml = colleagueRow({
+          id: `preset:${id}`,
+          name: data.author,
+          text: data.text,
+          time: data.time,
+          self: false,
+          isPreset: true
+        });
+        const userHtml = userMsgs.map(
+          (m) => colleagueRow({
+            id: m.id,
+            name: "我",
+            text: m.text,
+            time: m.time,
+            self: true,
+            isPreset: false
+          })
+        ).join("");
+        body.innerHTML = presetHtml + userHtml;
         body.scrollTop = body.scrollHeight;
+        renderColleagueStorageBanner(pane, storageStatus);
       }
+      active$1 = { id, pane, inert, render };
       pane.querySelector(".im-colleague-close").onclick = closeColleagueChat;
       pane.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
@@ -12884,25 +16500,49 @@ html.im-theme .geetest_panel { z-index: 100000 !important; pointer-events: auto 
           closeColleagueChat();
         }
       });
+      const textarea = pane.querySelector("textarea");
+      textarea.addEventListener("compositionstart", () => {
+        imeComposing = true;
+      });
+      textarea.addEventListener("compositionend", () => {
+        imeComposing = false;
+      });
+      textarea.addEventListener("blur", () => {
+        imeComposing = false;
+      });
       pane.querySelector("form").onsubmit = (e) => {
         e.preventDefault();
-        const box = pane.querySelector("textarea"), text2 = box.value.trim();
-        if (!text2) return;
-        const list = messages.get(id) || [];
-        list.push({ text: text2.slice(0, 5e3), time: (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) });
-        messages.set(id, list.slice(-100));
-        box.value = "";
+        if (imeComposing) return;
+        const text2 = textarea.value;
+        if (!text2.trim()) return;
+        const res = virtualChatStore.appendMessage(id, text2);
+        if (!res.ok) return;
+        localSendCount += 1;
+        lastLocalSendResult = {
+          chatId: id,
+          persisted: res.persisted,
+          storageStatus: res.storageStatus,
+          reason: res.reason,
+          truncated: res.truncated,
+          evictedCount: res.evictedCount,
+          messageCount: res.messages.length
+        };
+        textarea.value = "";
         render();
+        changed();
       };
-      pane.querySelector("textarea").addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      textarea.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          if (imeComposing || e.isComposing || e.keyCode === 229) {
+            return;
+          }
           e.preventDefault();
           pane.querySelector("form").requestSubmit();
         }
       });
       render();
       changed();
-      pane.querySelector("textarea").focus();
+      textarea.focus();
     }
     function skinCss() {
       const id = currentSkinId();
@@ -13029,185 +16669,162 @@ ${hostCss}`;
         }, ms);
       }
     }
-    let scope = "", scopeHost = null, serial = 0;
-    let records = /* @__PURE__ */ new WeakMap();
-    const threads = /* @__PURE__ */ new Map(), pending$1 = /* @__PURE__ */ new Map();
-    const ROOT = "bili-comment-renderer, .reply-item";
-    const CHILD = "bili-comment-reply-renderer, .sub-reply-item";
-    const first = (selector, root) => root && deepAll(selector, root)[0];
-    function textWithEmoji(node) {
-      if (!node) return "";
-      if (node.nodeType === 3) return node.textContent;
-      if (node.nodeType !== 1) return "";
-      if (node.tagName === "IMG") return node.getAttribute("alt") || "";
-      if (node.tagName === "BR") return "\n";
-      return [...node.childNodes].map(textWithEmoji).join("");
-    }
-    function readComment(host) {
-      var _a, _b;
-      const root = host.shadowRoot || host;
-      const body = first("#contents, .reply-content, .sub-reply-content", root);
-      const name = first("#user-name, .user-name, .sub-user-name", root);
-      const photos = deepAll("bili-comment-pictures-renderer", root).flatMap((el) => deepAll("img", el.shadowRoot || el).map((i) => safeImage(i.src))).filter(Boolean);
-      const text2 = textWithEmoji(body).trim();
-      if (!(name == null ? void 0 : name.textContent.trim()) || !text2 && !photos.length) return null;
-      const avatar = first("#user-avatar", root);
-      const img = avatar && first("img", avatar.shadowRoot || avatar);
+    let activeShadowScanHost = null;
+    function toUiComment(rec, { includeSubSummary = false } = {}) {
+      if (!rec) return null;
+      const subReplies = Array.isArray(rec.subReplies) ? rec.subReplies.map((s) => toUiComment(s)) : [];
+      const subPagination = rec.subPagination || null;
+      const subLabel = subPagination ? formatPaginationLabel(subPagination, { unit: "条回复" }) : "";
       return {
-        name: name.textContent.trim(),
-        text: text2 || "[图片]",
-        avatar: safeImage((img == null ? void 0 : img.src) || ""),
-        profileHref: name.href || ((_a = name.querySelector("a")) == null ? void 0 : _a.href) || (avatar == null ? void 0 : avatar.href) || "",
-        handle: "",
-        time: ((_b = first("#pubdate, .reply-time, .sub-reply-time", root)) == null ? void 0 : _b.textContent.trim()) || "",
-        photos,
+        id: rec.commentKey,
+        commentKey: rec.commentKey,
+        rpid: rec.rpid || "",
+        rootRpid: rec.rootRpid || "",
+        parentRpid: rec.parentRpid || "",
+        floorIndex: rec.floorIndex,
+        replyIndex: rec.replyIndex,
+        identityConfidence: rec.identityConfidence || "host-only",
+        recycled: Boolean(rec.recycled),
+        domConnected: Boolean(rec.domConnected),
+        name: rec.authorName,
+        handle: rec.authorHandle || "",
+        profileHref: rec.profileHref || "",
+        avatar: rec.avatar || "",
+        time: rec.time || "",
+        text: rec.bodyText || rec.contentText || "",
+        contentText: rec.contentText || "",
+        photos: [...rec.images || []],
+        emojis: [...rec.emojis || []],
+        historicalQuote: rec.historicalQuote ? { ...rec.historicalQuote } : null,
         isComment: true,
-        replyCount: "",
-        rpid: host.getAttribute("data-id") || host.getAttribute("rpid") || ""
+        isRoot: Boolean(rec.isRoot),
+        replies: subReplies,
+        subPagination,
+        subPaginationLabel: subLabel,
+        replyCount: subPagination ? String(subPagination.knownTotal !== null ? subPagination.knownTotal : subPagination.loadedCount) : String(subReplies.length),
+        replyCountKnown: subPagination ? subPagination.knownTotal !== null : false,
+        hasMore: Boolean(subPagination && subPagination.hasMore),
+        showRepliesLink: includeSubSummary && Boolean(
+          subReplies.length > 0 || subPagination && subPagination.hasMore || subPagination && subPagination.knownTotal !== null && subPagination.knownTotal > 0 || subPagination && (subPagination.status === "error" || subPagination.status === "timeout")
+        )
       };
     }
-    function ancestorThread(host) {
-      var _a, _b;
-      let el = host;
-      while (el) {
-        if ((_a = el.matches) == null ? void 0 : _a.call(el, "bili-comment-thread-renderer, .reply-item")) return el;
-        el = el.parentElement || ((_b = el.getRootNode()) == null ? void 0 : _b.host);
-      }
-      return host;
-    }
-    function control(root) {
-      const more = first("#view-more bili-text-button, #view-more button, .view-more .view-more-btn", root);
-      if (more) return more;
-      return deepAll("#pagination-body bili-text-button, .reply-page .next", root).find((e) => /^(下一页|下页)$/.test(e.textContent.trim()) && !e.hasAttribute("disabled") && !e.classList.contains("disabled"));
-    }
-    function signature$1(root) {
-      return JSON.stringify(deepAll(CHILD, root).map((h) => {
-        const c = readComment(h);
-        return c ? [c.rpid, c.name, c.time, c.text, c.photos] : null;
-      }));
-    }
-    function resetScope() {
-      const next = location.pathname + location.search, host = document.querySelector("bili-comments");
-      if (next !== scope || host !== scopeHost) {
-        scope = next;
-        scopeHost = host;
-        records = /* @__PURE__ */ new WeakMap();
-        threads.clear();
-        pending$1.clear();
-      }
-    }
-    function harvestCommentThreads() {
-      var _a;
-      resetScope();
-      const out = [];
-      for (const host of deepAll(ROOT)) {
-        if (host.closest(".im-chat-panel") || host.matches(".sub-reply-item")) continue;
-        const comment = readComment(host);
-        if (!comment) continue;
-        const container = ancestorThread(host), root = container.shadowRoot || container;
-        const identity = comment.rpid || JSON.stringify([comment.profileHref, comment.name, comment.text, comment.photos]);
-        let record = records.get(host);
-        if (!record || record.identity !== identity) {
-          if (record) threads.delete(record.id);
-          record = { id: "bili-comment-" + ++serial, identity, host, container, children: /* @__PURE__ */ new Map(), replyHosts: /* @__PURE__ */ new Map(), total: null };
-          records.set(host, record);
-          threads.set(record.id, record);
-        }
-        const countText = ((_a = first("#view-more, .view-more", root)) == null ? void 0 : _a.textContent) || "";
-        const count = countText.match(/共\s*([\d,]+)\s*条回复/);
-        if (count) record.total = Number(count[1].replace(/,/g, ""));
-        const occurrences = /* @__PURE__ */ new Map();
-        record.replyHosts.clear();
-        for (const child of deepAll(CHILD, root)) {
-          const reply = readComment(child);
-          if (!reply) continue;
-          const base = reply.rpid || JSON.stringify([reply.profileHref, reply.name, reply.time, reply.text, reply.photos]);
-          const n = occurrences.get(base) || 0;
-          occurrences.set(base, n + 1);
-          const key = base + "|" + n;
-          const old = record.children.get(key);
-          record.children.set(key, { ...reply, id: (old == null ? void 0 : old.id) || record.id + "-reply-" + ++serial, rootId: record.id });
-          record.replyHosts.set(record.children.get(key).id, child);
-        }
-        const replies = [...record.children.values()].map((r) => ({ ...r }));
-        for (const reply of replies) {
-          const match = reply.text.match(/^回复\s*@?(.+?)\s*[:：]\s*/);
-          const target = match == null ? void 0 : match[1].trim();
-          const candidates = target ? [comment, ...replies].filter((r) => r.name === target && r.id !== reply.id) : [comment];
-          const ref = candidates.length === 1 ? candidates[0] : null;
-          reply.replyRef = { name: target || comment.name, snippet: (ref == null ? void 0 : ref.text.slice(0, 100)) || "" };
-          if (match) reply.text = reply.text.slice(match[0].length);
-        }
-        const hasMore = !!control(root);
-        record.data = {
-          ...comment,
-          id: record.id,
-          replies,
-          replyCount: String(record.total ?? replies.length),
-          replyCountKnown: record.total !== null || !hasMore,
-          hasMore
+    function handleEditorPublishEvent(ev) {
+      if (!ev || delegatingPublishFromManager) return;
+      if (ev.stage === "blocked") {
+        lastObservedPublishResult = {
+          enteredEditor: true,
+          clickedNativeAction: false,
+          siteConfirmedPublish: "blocked",
+          targetRpid: String(ev.targetRpid || ""),
+          isTopLevel: Boolean(ev.isTopLevel),
+          callbackCount: 0,
+          reason: ev.reason || "editor-send-blocked"
         };
-        out.push(record.data);
+        commentEditor.setPublishStatus(lastObservedPublishResult);
+        return;
       }
-      for (const [id, r] of threads) if (!r.host.isConnected) threads.delete(id);
-      return out;
+      if (ev.stage === "delegated") {
+        publicWriteCount += 1;
+        const rawStatus = String(ev.hostStatus || "").trim();
+        let siteConfirmedPublish = "pending";
+        if (rawStatus === "confirmed") siteConfirmedPublish = "confirmed";
+        else if (rawStatus === "rejected") siteConfirmedPublish = "rejected";
+        else if (rawStatus === "failed" || rawStatus === "error") siteConfirmedPublish = "failed";
+        const reason = ev.hostReason || (siteConfirmedPublish === "confirmed" ? "host-status-confirmed" : siteConfirmedPublish === "pending" ? "awaiting-site-confirmation" : rawStatus);
+        lastObservedPublishResult = {
+          enteredEditor: true,
+          clickedNativeAction: true,
+          siteConfirmedPublish,
+          targetRpid: String(ev.targetRpid || ""),
+          isTopLevel: Boolean(ev.isTopLevel),
+          callbackCount: 1,
+          reason
+        };
+        commentEditor.setPublishStatus(lastObservedPublishResult);
+        return;
+      }
+      if (ev.stage === "status-update" && lastObservedPublishResult && lastObservedPublishResult.clickedNativeAction) {
+        const rawStatus = String(ev.hostStatus || "").trim();
+        let nextPhase = lastObservedPublishResult.siteConfirmedPublish;
+        if (rawStatus === "confirmed") nextPhase = "confirmed";
+        else if (rawStatus === "rejected") nextPhase = "rejected";
+        else if (rawStatus === "failed" || rawStatus === "error") nextPhase = "failed";
+        else if (rawStatus === "pending") nextPhase = "pending";
+        lastObservedPublishResult = {
+          ...lastObservedPublishResult,
+          siteConfirmedPublish: nextPhase,
+          reason: ev.hostReason || lastObservedPublishResult.reason
+        };
+        commentEditor.setPublishStatus(lastObservedPublishResult);
+      }
+    }
+    async function handleEditorPublishRetry() {
+      delegatingPublishFromManager = true;
+      try {
+        const res = await commentsManager.submitPublicComment({ editorController: commentEditor });
+        if (res.clickedNativeAction) {
+          publicWriteCount += 1;
+        }
+        lastObservedPublishResult = res;
+        commentEditor.setPublishStatus(res);
+        return res;
+      } finally {
+        delegatingPublishFromManager = false;
+      }
+    }
+    const commentEditor = createNativeCommentEditorController({
+      doc: document,
+      win: window,
+      deepAll,
+      onNativeFallback: () => nativeMode(),
+      onCancelReply: () => {
+        lastObservedPublishResult = null;
+        commentEditor.setPublishStatus(null);
+        return commentsManager.cancelReplyTarget({ editorController: commentEditor });
+      },
+      onPublishEvent: handleEditorPublishEvent,
+      onPublishRetry: handleEditorPublishRetry
+    });
+    const commentsManager = createCommentsManager({
+      doc: document,
+      win: window,
+      deepQueryAll: deepAll,
+      editorController: commentEditor,
+      getHost: () => document.querySelector("bili-comments")
+    });
+    function syncCommentsVideoScope({ preserveCache = true } = {}) {
+      const vid = (statusInfo() == null ? void 0 : statusInfo().id) || (currentVideo() == null ? void 0 : currentVideo().id) || "";
+      const cur = commentsManager.getTokens().activeVideoId;
+      if (vid !== cur) {
+        commentsManager.setActiveVideo(vid, { editorController: commentEditor, preserveCache });
+        lastObservedPublishResult = null;
+        commentEditor.setPublishStatus(null);
+      }
+      return vid;
+    }
+    function harvestCommentThreads(targetVideoId = "") {
+      const vid = targetVideoId || syncCommentsVideoScope({ preserveCache: true });
+      if (!vid) return [];
+      if (commentsManager.getTokens().activeVideoId !== vid) {
+        commentsManager.setActiveVideo(vid, { editorController: commentEditor, preserveCache: true });
+      }
+      const scan = commentsManager.scanComments({ videoId: vid });
+      if (scan.stale) return [];
+      return (scan.roots || []).map((r) => toUiComment(r, { includeSubSummary: true }));
     }
     function getCommentThread(id) {
-      var _a;
-      harvestCommentThreads();
-      return ((_a = threads.get(id)) == null ? void 0 : _a.data) || null;
-    }
-    function nativeReplyAction(id) {
-      harvestCommentThreads();
-      for (const record of threads.values()) {
-        const host = record.id === id ? record.host : record.replyHosts.get(id);
-        if (!(host == null ? void 0 : host.isConnected)) continue;
-        const root = host.shadowRoot || host;
-        const button = deepAll("button,bili-text-button", root).find((b) => b.textContent.trim() === "回复") || deepAll("#reply", root).find((b) => b.textContent.trim() === "回复");
-        if (button) {
-          const isRoot = record.id === id;
-          const child = !isRoot ? [...record.children.values()].find((c) => c.id === id) : null;
-          return {
-            button,
-            container: record.container,
-            name: isRoot ? record.data.name : (child == null ? void 0 : child.name) || "",
-            rpid: isRoot ? record.data.rpid || "" : (child == null ? void 0 : child.rpid) || "",
-            snippet: isRoot ? record.data.text || "" : (child == null ? void 0 : child.text) || ""
-          };
-        }
-      }
-      return null;
-    }
-    function loadCommentReplies(id) {
-      if (pending$1.has(id)) return pending$1.get(id);
-      const task = (async () => {
-        const data = getCommentThread(id), record = threads.get(id);
-        if (!record || !data) throw new Error("原评论已离开当前页面，请重新打开这一楼。");
-        const root = record.container.shadowRoot || record.container, btn = control(root);
-        if (!btn) {
-          if (Number(data.replyCount) > data.replies.length) throw new Error("原站暂未提供更多回复，已保留读到的内容。");
-          return data;
-        }
-        const before = signature$1(root), expectedScope = scope;
-        btn.click();
-        let lastChange = "";
-        for (let n = 0; n < 80; n++) {
-          await new Promise((r) => setTimeout(r, 100));
-          if (location.pathname + location.search !== expectedScope || !record.host.isConnected) throw new Error("页面已切换，请重新打开评论。");
-          const after = signature$1(root);
-          if (after !== before && deepAll(CHILD, root).some((h) => readComment(h))) {
-            if (after === lastChange) return getCommentThread(id);
-            lastChange = after;
-          } else lastChange = "";
-        }
-        throw new Error("回复加载超时，请重试或到原版检查登录状态。");
-      })();
-      pending$1.set(id, task);
-      task.finally(() => {
-        if (pending$1.get(id) === task) pending$1.delete(id);
-      }).catch(() => {
-      });
-      return task;
+      const vid = syncCommentsVideoScope({ preserveCache: true });
+      if (!vid) return null;
+      commentsManager.scanComments({ videoId: vid });
+      const thread = commentsManager.getThread(id, vid);
+      if (!thread || !thread.root) return null;
+      const uiRoot = toUiComment(
+        { ...thread.root, subReplies: thread.replies, subPagination: thread.pagination },
+        { includeSubSummary: true }
+      );
+      uiRoot.subPaginationLabel = thread.paginationLabel;
+      return uiRoot;
     }
     function pinFromNoteObject(note) {
       return note;
@@ -13218,20 +16835,70 @@ ${hostCss}`;
     }
     function collectNoteComments(id) {
       var _a;
-      return ((_a = currentVideo()) == null ? void 0 : _a.id) === id ? harvestCommentThreads() : [];
+      const curId = (_a = currentVideo()) == null ? void 0 : _a.id;
+      if (!id || curId !== id) return [];
+      return harvestCommentThreads(id);
     }
     async function fetchTweetDetail(id) {
       const pin = getCachedNoteFromState(id);
       if (!pin) return null;
       return { pin, replies: collectNoteComments(id), commentsPending: false, commentsPaging: false };
     }
+    function renderRootPaginationHtml(mainPg) {
+      const pg = mainPg || commentsManager.getRootPaginationState();
+      const label = formatPaginationLabel(pg, { unit: "条评论" });
+      let statusText = "";
+      if (pg.status === "loading") statusText = "正在加载更多主楼评论…";
+      else if (pg.status === "done") statusText = "已加载全部主楼评论";
+      else if (pg.status === "timeout") statusText = "主楼评论加载超时，已保留已加载内容，请重试";
+      else if (pg.status === "error") statusText = `主楼评论加载失败${pg.errorReason ? `（${pg.errorReason}）` : ""}，已保留已加载内容，请重试`;
+      else if (pg.hasMore === false) statusText = "没有更多主楼评论";
+      let btnHtml = "";
+      if (pg.status === "loading") {
+        btnHtml = '<button type="button" class="im-pagination-btn im-root-more-btn" data-comment-action="load-more-root" disabled>加载中…</button>';
+      } else if (pg.status === "error" || pg.status === "timeout") {
+        btnHtml = '<button type="button" class="im-pagination-btn im-root-retry-btn" data-comment-action="retry-root">重试加载评论</button>';
+      } else if (pg.status !== "done" && pg.hasMore !== false) {
+        btnHtml = '<button type="button" class="im-pagination-btn im-root-more-btn" data-comment-action="load-more-root">加载更多评论</button>';
+      }
+      return `<div class="im-comments-pagination" data-pagination-level="main" data-pagination-status="${escapeHtml(pg.status)}" data-loaded-count="${pg.loadedCount}" data-known-total="${pg.knownTotal === null ? "" : escapeHtml(String(pg.knownTotal))}" data-has-more="${pg.hasMore === null ? "unknown" : String(pg.hasMore)}" data-action-count="${pg.actionCount}" data-retry-count="${pg.retryCount}"><div class="im-pagination-meta"><span class="im-pagination-label">${escapeHtml(label)}</span>${statusText ? `<span class="im-pagination-status" role="status">${escapeHtml(statusText)}</span>` : '<span class="im-pagination-status" role="status"></span>'}</div>${btnHtml}</div>`;
+    }
+    function updateRootPaginationBar() {
+      const bar = detailView == null ? void 0 : detailView.querySelector(".im-comments-pagination");
+      if (!bar) return;
+      bar.outerHTML = renderRootPaginationHtml(commentsManager.getRootPaginationState());
+    }
+    async function requestLoadMoreRoot({ isRetry = false } = {}) {
+      const vid = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) || (statusInfo() == null ? void 0 : statusInfo().id) || "";
+      if (!vid) return { ok: false, stale: false, actionTriggered: false, reason: "no-active-video" };
+      syncCommentsVideoScope({ preserveCache: true });
+      commentsManager.scanComments({ videoId: vid });
+      const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+      const tokens = commentsManager.getTokens();
+      const task = isRetry ? commentsManager.retryRoot() : commentsManager.loadMoreRoot();
+      updateRootPaginationBar();
+      const res = await task;
+      if (lifecycle && !lifecycle.isGenerationActive(reqGen) || !commentsManager.isTokenCurrent(tokens) || res.stale) {
+        return res;
+      }
+      const refreshed = commentsManager.getComments(vid).map((r) => toUiComment(r, { includeSubSummary: true }));
+      if (lastThreadDetail && lastThreadDetail.id === vid && lastThreadDetail.detail) {
+        lastThreadDetail.detail.replies = refreshed;
+        renderDetailThread(lastThreadDetail.detail);
+      } else {
+        updateRootPaginationBar();
+      }
+      return res;
+    }
     async function loadMoreComments(id) {
-      loadMoreFeed();
+      const res = await requestLoadMoreRoot({ isRetry: false });
+      if (res && res.stale) return [];
       return collectNoteComments(id);
     }
     async function expandAllComments() {
-      loadMoreFeed();
-      return 0;
+      const pg = commentsManager.getRootPaginationState();
+      const isRetry = pg.status === "error" || pg.status === "timeout";
+      return requestLoadMoreRoot({ isRetry });
     }
     function downloadNoteCommentsAsTxt(pin, replies) {
       const blob = new Blob([pin.text + "\n\n" + replies.map((r) => `${r.name}：${r.text}`).join("\n\n")], { type: "text/plain;charset=utf-8" });
@@ -13266,15 +16933,19 @@ ${hostCss}`;
         if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) return;
         scan(host.parentNode);
       };
+      activeShadowScanHost = scanHost;
+      scanHost();
       if (sessionScope) {
         sessionScope.setInterval(scanHost, 1e3);
         sessionScope.onDispose(() => {
+          if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
           observers.forEach((o) => o.disconnect());
           observers.length = 0;
         });
       } else {
         const timer2 = window.setInterval(scanHost, 1e3);
         window.addEventListener("pagehide", () => {
+          if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
           clearInterval(timer2);
           observers.forEach((o) => o.disconnect());
         }, { once: true });
@@ -13298,13 +16969,8 @@ ${hostCss}`;
       clearTimeout(toast._t);
       toast._t = setTimeout(() => el.classList.remove("on"), 1400);
     }
-    const commentEditor = createNativeCommentEditorController({
-      doc: document,
-      win: window,
-      deepAll,
-      onNativeFallback: () => nativeMode()
-    });
     function restoreNativeCommentEditor() {
+      lastObservedPublishResult = null;
       commentEditor.release({ reason: "restore-editor" });
     }
     function syncNativeCommentEditor() {
@@ -13314,8 +16980,10 @@ ${hostCss}`;
         restoreNativeCommentEditor();
         return;
       }
+      syncCommentsVideoScope({ preserveCache: true });
       const chatTitle = ((_a = document.querySelector(".im-chat-title")) == null ? void 0 : _a.textContent.trim()) || "当前会话";
       commentEditor.mount(panel, { key, chatTitle, sessionScope: activeSessionScope });
+      activeShadowScanHost == null ? void 0 : activeShadowScanHost();
       syncColleagueIsolation();
     }
     function replyInSkin(id) {
@@ -13324,19 +16992,29 @@ ${hostCss}`;
         toast("评论编辑器尚未就绪");
         return;
       }
-      const action = nativeReplyAction(id);
-      if (!action) {
-        toast("这条回复已离开原站当前页，请重新展开后回复");
+      const vid = syncCommentsVideoScope({ preserveCache: true });
+      if (!vid) {
+        toast("当前视频尚未就绪");
         return;
       }
-      commentEditor.enterReplyTarget({
-        commentId: id,
-        rpid: action.rpid || "",
-        name: action.name,
-        snippet: action.snippet || "",
-        threadContainer: action.container,
-        replyButton: action.button
+      commentsManager.scanComments({ videoId: vid });
+      const res = commentsManager.selectReplyTarget({
+        videoId: vid,
+        commentKey: id,
+        editorController: commentEditor
       });
+      if (!res.ok) {
+        if (res.reason === "ambiguous-identity" || res.reason === "ambiguous-target-no-key") {
+          toast("该评论缺少唯一标识，已避免误关联回复，请切回原版操作");
+        } else if (res.reason === "host-disconnected" || res.reason === "reply-button-disconnected") {
+          toast("这条评论已离开原站当前视图，请重新加载或切回原版回复");
+        } else {
+          toast("这条回复已离开原站当前页，请重新展开后回复");
+        }
+        return;
+      }
+      lastObservedPublishResult = null;
+      commentEditor.setPublishStatus(null);
       syncColleagueIsolation();
     }
     const docIcon = '<svg viewBox="0 0 32 36" fill="none"><path d="M5 1h17l8 8v24a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M10 12h13M10 18h13M10 24h8" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -13346,7 +17024,7 @@ ${hostCss}`;
     let bound$2 = false, emptySince = 0, contentObserver = null, lastContent = "", searchImeComposing = false, searchImeEndedAt = 0;
     const routeKey = () => location.pathname + location.search;
     const query = () => readSearchKeyword(location.search);
-    const nativeButtons = () => [...document.querySelectorAll("button, [role='button'], [role='tab']")].filter((b) => !b.closest(SHELL_IGNORE_SELECTOR));
+    const nativeButtons = () => [...document.querySelectorAll("button, [role='button'], [role='tab']")].filter((b) => !b.closest(SHELL_IGNORE_SELECTOR2));
     const currentSearchPage = () => {
       var _a;
       return ((_a = document.querySelector('.vui_pagenation [aria-current="page"]')) == null ? void 0 : _a.textContent.trim()) || new URLSearchParams(location.search).get("page") || "1";
@@ -13396,7 +17074,7 @@ ${hostCss}`;
         if (searchActionState.canStartAction()) return;
         if (records2.some((r) => {
           const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-          if (target == null ? void 0 : target.closest(SHELL_IGNORE_SELECTOR)) return false;
+          if (target == null ? void 0 : target.closest(SHELL_IGNORE_SELECTOR2)) return false;
           return !!(target == null ? void 0 : target.closest(cards)) || [...r.addedNodes].some((n) => n.nodeType === 1 && (n.matches(cards) || n.querySelector(cards))) || Boolean(target == null ? void 0 : target.closest(".vui_pagenation, #sort-bar"));
         })) {
           renderResults();
@@ -13852,6 +17530,7 @@ ${hostCss}`;
     function closeCommentThread() {
       var _a;
       generation++;
+      commentsManager.leaveFloor();
       if (!active) return;
       const id = active.id, parent = active.parent;
       active.pane.remove();
@@ -13872,49 +17551,75 @@ ${hostCss}`;
         return;
       }
       updateExpanded(active.id);
-      const sig = JSON.stringify([data, active.loading, active.error]);
+      const subPg = data.subPagination || commentsManager.getSubPaginationState(active.id);
+      const countLabel = data.subPaginationLabel || formatPaginationLabel(subPg, { unit: "条回复" });
+      const isLoading = subPg.status === "loading";
+      const isError = subPg.status === "error" || subPg.status === "timeout";
+      const statusText = isLoading ? "正在加载这一楼的回复…" : subPg.status === "timeout" ? "回复加载超时，已保留已加载内容，请重试" : subPg.status === "error" ? `回复加载失败${subPg.errorReason ? `（${subPg.errorReason}）` : ""}，已保留已加载内容，请重试` : subPg.status === "done" ? data.replies.length ? "已加载全部回复" : "这一楼暂无回复" : !data.replies.length ? "这一楼暂无已加载的回复" : "";
+      const sig = JSON.stringify([data, subPg, statusText]);
       if (sig === active.signature) return;
       active.signature = sig;
       const { pane, render } = active, body = pane.querySelector(".im-comment-thread-scroll"), top = body.scrollTop;
-      const root = { ...data, replies: [], replyCount: "", replyRef: null };
-      body.innerHTML = `<div class="im-comment-thread-root">${render(root, true)}<div class="im-comment-thread-count">${ICONS.msg} ${escapeHtml(data.replyCount)}${data.replyCountKnown === false ? "+" : ""} 条回复</div></div>
+      pane.dataset.floorKey = active.id;
+      pane.dataset.paginationLevel = "sub";
+      pane.dataset.paginationStatus = subPg.status;
+      pane.dataset.loadedCount = String(subPg.loadedCount);
+      pane.dataset.knownTotal = subPg.knownTotal === null ? "" : String(subPg.knownTotal);
+      pane.dataset.hasMore = subPg.hasMore === null ? "unknown" : String(subPg.hasMore);
+      pane.dataset.actionCount = String(subPg.actionCount);
+      pane.dataset.retryCount = String(subPg.retryCount);
+      const root = { ...data, replies: [], showRepliesLink: false, replyCount: "", replyRef: null };
+      let moreBtnHtml = "";
+      if (isLoading) {
+        moreBtnHtml = '<button class="im-comment-thread-more" type="button" data-comment-action="load-more-sub" disabled>加载中…</button>';
+      } else if (isError) {
+        moreBtnHtml = '<button class="im-comment-thread-more im-retry-btn" type="button" data-comment-action="retry-sub">重试加载回复</button>';
+      } else if (subPg.hasMore === true) {
+        moreBtnHtml = '<button class="im-comment-thread-more" type="button" data-comment-action="load-more-sub">加载更多回复</button>';
+      }
+      body.innerHTML = `<div class="im-comment-thread-root">${render(root, true)}<div class="im-comment-thread-count">${ICONS.msg} <span>${escapeHtml(countLabel)}</span></div></div>
     <div class="im-comment-thread-replies">${data.replies.map((reply) => render(reply, true)).join("")}</div>
-    <div class="im-comment-thread-status" role="status">${active.loading ? "正在加载这一楼的回复…" : escapeHtml(active.error || (!data.replies.length ? "这一楼暂无已加载的回复" : ""))}</div>
-    ${data.hasMore || active.error ? `<button class="im-comment-thread-more" type="button" ${active.loading ? "disabled" : ""}>${active.loading ? "加载中…" : active.error ? "重试" : "加载更多回复"}</button>` : ""}`;
+    <div class="im-comment-thread-status" role="status">${escapeHtml(statusText)}</div>
+    ${moreBtnHtml}`;
       body.scrollTop = top;
     }
-    async function load() {
-      if (!active || active.loading) return;
+    async function loadSubFloor({ isRetry = false } = {}) {
+      if (!active) return;
       const selected = active, token = generation;
-      selected.loading = true;
-      selected.error = "";
+      const curPg = commentsManager.getSubPaginationState(selected.id);
+      if (curPg.status === "loading") return;
+      const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+      const tokens = commentsManager.getTokens();
+      const task = isRetry ? commentsManager.retrySub(selected.id, { bindToFloorToken: true }) : commentsManager.loadMoreSub(selected.id, { bindToFloorToken: true });
       syncCommentThread();
-      try {
-        await loadCommentReplies(selected.id);
-      } catch (error) {
-        if (active === selected && generation === token) selected.error = error.message;
-      } finally {
-        if (active === selected && generation === token) {
-          selected.loading = false;
-          syncCommentThread();
-        }
+      const res = await task;
+      if (lifecycle && !lifecycle.isGenerationActive(reqGen) || active !== selected || generation !== token || !commentsManager.isTokenCurrent(tokens) || res && res.stale) {
+        return;
+      }
+      syncCommentThread();
+      const vid = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) || "";
+      if (vid && lastThreadDetail.detail) {
+        const refreshed = commentsManager.getComments(vid).map((r) => toUiComment(r, { includeSubSummary: true }));
+        applyCommentBatch(vid, refreshed);
       }
     }
     function openCommentThread(parent, id, render, onMessageClick) {
-      var _a;
       if (!parent || !getCommentThread(id)) return;
       if ((active == null ? void 0 : active.id) === id) {
         active.pane.querySelector(".im-comment-thread-close").focus();
         return;
       }
       closeCommentThread();
+      commentsManager.setActiveFloor(id);
       const pane = document.createElement("aside");
       pane.className = "im-comment-thread";
+      pane.dataset.floorKey = id;
+      pane.dataset.paginationLevel = "sub";
       pane.setAttribute("aria-label", "评论详情页");
       pane.innerHTML = '<header><span>详情页</span><button type="button" class="im-comment-thread-close" aria-label="关闭回复详情">×</button></header><div class="im-comment-thread-scroll"></div>';
       parent.classList.add("has-comment-thread");
       parent.append(pane);
-      active = { id, pane, parent, render, loading: false, error: "", signature: "" };
+      active = { id, pane, parent, render, signature: "" };
       pane.querySelector(".im-comment-thread-close").onclick = closeCommentThread;
       pane.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
@@ -13924,15 +17629,23 @@ ${hostCss}`;
         }
       });
       pane.addEventListener("click", (e) => {
-        if (e.target.closest(".im-comment-thread-more")) {
-          load();
+        const moreBtn = e.target.closest(".im-comment-thread-more");
+        if (moreBtn) {
+          loadSubFloor({ isRetry: moreBtn.dataset.commentAction === "retry-sub" });
           return;
         }
         if (!e.target.closest(".im-comment-thread-close")) onMessageClick(e);
       });
       syncCommentThread();
       pane.querySelector(".im-comment-thread-close").focus({ preventScroll: true });
-      if ((_a = getCommentThread(id)) == null ? void 0 : _a.hasMore) load();
+      const threadInfo = commentsManager.getThread(id);
+      const subCtrl = (threadInfo == null ? void 0 : threadInfo.root?.threadContainer) ? findSubPaginationControl(threadInfo.root.threadContainer, { deepQueryAll: deepAll }) : null;
+      const isInitialViewMore = Boolean(
+        subCtrl && subCtrl.closest?.("#view-more, .view-more") && !subCtrl.hasAttribute?.("data-load-more-sub")
+      );
+      if (isInitialViewMore && threadInfo?.pagination?.hasMore && threadInfo.pagination.status === "idle") {
+        loadSubFloor({ isRetry: false });
+      }
     }
     const seen = /* @__PURE__ */ new Set();
     const feedEngine = createFeedSyncEngine({
@@ -14440,16 +18153,17 @@ ${hostCss}`;
       return t.length > 64 ? [...t].slice(0, 64).join("") + "…" : t;
     }
     function photosOf(t) {
-      return (t.photos || []).filter((src) => !(t.video && (src === t.video.poster || /video_thumb|amplify_video/.test(src)))).slice(0, 4);
+      const filtered = (t.photos || []).filter((src) => !(t.video && (src === t.video.poster || /video_thumb|amplify_video/.test(src))));
+      return t.isComment ? filtered : filtered.slice(0, 4);
     }
     function msgHtml(t, forceReal) {
       const side = t.mine ? "me" : "other";
       const ava = personAvatarHtml("im-msg-avatar", t.name, t.avatar, t.id || t.handle, !!forceReal);
       const ps = photosOf(t);
       const as = t.alts || [];
-      const photos = ps.length ? `<div class="im-msg-photos im-photos-${ps.length}">${ps.map((src, i) => `<div class="im-photo">${as[i] ? '<span class="im-alt-badge">ALT</span>' : ""}<img src="${escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
+      const photos = ps.length ? `<div class="im-msg-photos im-photos-${Math.min(4, ps.length)}">${ps.map((src, i) => `<div class="im-photo">${as[i] ? '<span class="im-alt-badge">ALT</span>' : ""}<img src="${escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
       const quote = t.quote ? quoteHtml(t.quote) : "";
-      const replyQuote = t.isComment && t.replyRef ? `<div class="im-comment-quote">回复 ${escapeHtml(t.replyRef.name)}${t.replyRef.snippet ? "：" + escapeHtml(t.replyRef.snippet) : ""}</div>` : t.replyRef ? `<div class="im-reply-quote" role="link" tabindex="0" data-href="${escapeHtml(t.replyRef.href || "")}" data-handle="@${escapeHtml(t.replyRef.handle || "")}">
+      const replyQuote = t.isComment && t.historicalQuote ? `<div class="im-comment-quote" data-historical-quote="1">${escapeHtml(t.historicalQuote.quoteText || `回复 @${t.historicalQuote.targetName}`)}</div>` : t.isComment && t.replyRef ? `<div class="im-comment-quote" data-historical-quote="1">回复 ${escapeHtml(t.replyRef.name)}${t.replyRef.snippet ? "：" + escapeHtml(t.replyRef.snippet) : ""}</div>` : t.replyRef ? `<div class="im-reply-quote" role="link" tabindex="0" data-href="${escapeHtml(t.replyRef.href || "")}" data-handle="@${escapeHtml(t.replyRef.handle || "")}">
         <span class="im-reply-quote-tag">回复</span>
         <span class="im-reply-quote-main">
           <span class="im-quote-name">@${escapeHtml(t.replyRef.handle || "")}</span>
@@ -14477,14 +18191,16 @@ ${hostCss}`;
       const bubbleTitle = statsSummary ? ` title="${escapeHtml(statsSummary)}"` : long ? ' title="点击展开全部"' : "";
       const followTag = t.canFollow && !t.mine && handle ? `<button type="button" class="im-msg-follow${t.isFollowing ? " on" : ""}" data-id="${escapeHtml(t.id)}" data-handle="${escapeHtml(handle)}" title="${t.isFollowing ? "已关注" : "关注"} @${escapeHtml(handle)}">${t.isFollowing ? "已关注" : "+ 关注"}</button>` : "";
       const fieldSig = computeFeedFieldSig(t);
-      return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}" data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-source="${escapeHtml(t.sourceLabel || "")}" data-card-state="live" data-field-sig="${escapeHtml(fieldSig)}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
+      const commentAttrs = t.isComment ? ` data-comment-key="${escapeHtml(t.commentKey || t.id)}" data-rpid="${escapeHtml(t.rpid || "")}" data-identity-confidence="${escapeHtml(t.identityConfidence || "")}" data-recycled="${t.recycled ? "1" : "0"}"${(t.emojis || []).length ? ` data-emojis="${escapeHtml(t.emojis.join(","))}"` : ""}` : "";
+      const repliesLinkText = t.subPaginationLabel || `${t.replyCount}${t.replyCountKnown === false ? "+" : ""} 条回复`;
+      return `<div class="im-msg im-msg-${side}${t.isSub || t.repliedTo ? " is-sub" : ""}" data-native-content="${t.nativeContent ? "true" : "false"}" data-comment="${t.isComment ? "true" : "false"}"${commentAttrs} data-id="${escapeHtml(t.id)}" data-href="${escapeHtml(t.href || "")}" data-part="${escapeHtml(t.part || "")}" data-start-time="${escapeHtml(t.startTime || "")}" data-source="${escapeHtml(t.sourceLabel || "")}" data-card-state="live" data-field-sig="${escapeHtml(fieldSig)}" data-handle="${escapeHtml(handle)}" data-profile="${escapeHtml(t.profileHref || "")}" data-translated="${escapeHtml(String(translated))}">
     ${ava}
     <div class="im-msg-content">
       <span class="im-msg-head">
         <span class="im-msg-name" title="@${escapeHtml(handle)}" style="cursor:pointer">${escapeHtml(t.name)}${nameMark}</span>${followTag}${forceReal ? "" : metaHtml}
       </span>
       <div class="im-msg-bubble"${bubbleTitle}>${context}${livetag}${replyQuote}${quote}${body}${extras}${photos}</div>
-      ${t.isComment && Number(t.replyCount) > 0 ? `<button type="button" class="im-comment-replies-link" data-comment-id="${escapeHtml(t.id)}" aria-expanded="false">${ICONS.msg}<span>${escapeHtml(t.replyCount)}${t.replyCountKnown === false ? "+" : ""} 条回复</span></button>` : ""}
+      ${t.isComment && t.showRepliesLink ? `<button type="button" class="im-comment-replies-link" data-comment-id="${escapeHtml(t.id)}" aria-expanded="false">${ICONS.msg}<span>${escapeHtml(repliesLinkText)}</span></button>` : ""}
       ${forceReal ? metaHtml : ""}
       ${t.isComment ? `<button type="button" class="im-inline-reply" data-action="native-reply" title="回复 ${escapeHtml(t.name)}">回复</button>` : ""}
       <div class="im-msg-tools">
@@ -14619,17 +18335,28 @@ ${hostCss}`;
     }
     let detailRenderedHref = "";
     let lastThreadDetail = null;
+    function computeCommentBatchSig(list, pg) {
+      return JSON.stringify([
+        pg || null,
+        (list || []).map((t) => [t.id, t.text, t.avatar, t.time, t.subPaginationLabel, t.hasMore, t.recycled, t.photos, t.emojis, t.historicalQuote, t.replies])
+      ]);
+    }
     function applyCommentBatch(noteId, replies) {
       var _a, _b;
       if (!(replies == null ? void 0 : replies.length)) return 0;
+      if (!commentsManager.isTokenCurrent({ videoId: noteId })) return 0;
       const detail = (lastThreadDetail == null ? void 0 : lastThreadDetail.id) === noteId ? lastThreadDetail.detail : { pin: ((_a = lastThreadDetail == null ? void 0 : lastThreadDetail.detail) == null ? void 0 : _a.pin) || null, replies: [] };
       if (!detail.pin && ((_b = lastThreadDetail == null ? void 0 : lastThreadDetail.detail) == null ? void 0 : _b.pin)) detail.pin = lastThreadDetail.detail.pin;
       const prevList = detail.replies || [];
-      const signature2 = (list) => JSON.stringify(list.map((t) => [t.id, t.text, t.avatar, t.time, t.replyCount, t.hasMore, t.replies]));
-      if (signature2(replies) === signature2(prevList)) {
+      const mainPg = commentsManager.getRootPaginationState(noteId);
+      const prevSig = detail._renderSig || computeCommentBatchSig(prevList, mainPg);
+      const nextSig = computeCommentBatchSig(replies, mainPg);
+      if (nextSig === prevSig && prevList.length === replies.length) {
+        detail._renderSig = nextSig;
         syncCommentThread();
         return prevList.length;
       }
+      detail._renderSig = nextSig;
       detail.replies = replies;
       lastThreadDetail = { id: noteId, detail };
       renderDetailThread(detail);
@@ -14637,11 +18364,12 @@ ${hostCss}`;
     }
     async function fillCommentsLater(noteId, el, loadedHref) {
       const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+      const tokens = commentsManager.getTokens();
       for (let i = 0; i < 15; i++) {
         await new Promise((r) => activeSessionScope ? activeSessionScope.setTimeout(r, 260) : setTimeout(r, 260));
         if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+        if (!commentsManager.isTokenCurrent({ ...tokens, videoId: noteId })) return;
         if (detailView !== el || !el.classList.contains("is-open") || !(detailRenderedHref == null ? void 0 : detailRenderedHref.includes(noteId))) return;
-        if (i === 1) expandCommentSoft();
         const replies = collectNoteComments(noteId);
         if (replies.length) {
           applyCommentBatch(noteId, replies);
@@ -14650,42 +18378,15 @@ ${hostCss}`;
         }
       }
       if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+      if (!commentsManager.isTokenCurrent({ ...tokens, videoId: noteId })) return;
       if ((lastThreadDetail == null ? void 0 : lastThreadDetail.id) === noteId) {
         lastThreadDetail.detail.commentsPending = false;
         if (!(lastThreadDetail.detail.replies || []).length) renderDetailThread(lastThreadDetail.detail);
       }
     }
-    function expandCommentSoft() {
-      const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
-      loadMoreComments(lastThreadDetail == null ? void 0 : lastThreadDetail.id).then((replies) => {
-        if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
-        if (lastThreadDetail == null ? void 0 : lastThreadDetail.id) applyCommentBatch(lastThreadDetail.id, replies);
-      }).catch(() => {
-      });
-    }
     let commentPaging = false;
-    async function pageMoreComments() {
-      const noteId = lastThreadDetail == null ? void 0 : lastThreadDetail.id;
-      if (!noteId || commentPaging) return;
-      commentPaging = true;
-      if (lastThreadDetail.detail) {
-        lastThreadDetail.detail.commentsPaging = true;
-        const hint2 = detailView == null ? void 0 : detailView.querySelector(".im-detail-loadmore");
-        if (hint2) hint2.textContent = "正在加载更多评论…";
-      }
-      try {
-        const replies = await loadMoreComments(noteId);
-        applyCommentBatch(noteId, replies);
-      } catch {
-      }
-      if (lastThreadDetail == null ? void 0 : lastThreadDetail.detail) lastThreadDetail.detail.commentsPaging = false;
-      const hint = detailView == null ? void 0 : detailView.querySelector(".im-detail-loadmore");
-      if (hint) hint.textContent = "";
-      commentPaging = false;
-    }
-    function onDetailBodyScroll(e) {
+    function onDetailBodyScroll() {
       hideQuoteFloat();
-      if (nearBottom(e.currentTarget)) pageMoreComments();
     }
     function renderDetailThread(detail) {
       var _a, _b, _c, _d, _e, _f, _g, _h, _i;
@@ -14724,34 +18425,41 @@ ${hostCss}`;
       let prevT = null;
       let threadRun = 0;
       for (const t of detail.replies || []) {
-        const target = t.replyTo || t.repliedTo;
-        if (target) {
-          const ref = ownerLast.get(target);
-          t.replyRef = {
-            handle: target,
-            href: (ref == null ? void 0 : ref.href) || "",
-            snippet: ((_g = t.replyRef) == null ? void 0 : _g.snippet) || (ref == null ? void 0 : ref.snippet) || ""
-          };
+        if (!t.isComment) {
+          const target = t.replyTo || t.repliedTo;
+          if (target) {
+            const ref = ownerLast.get(target);
+            t.replyRef = {
+              handle: target,
+              href: (ref == null ? void 0 : ref.href) || "",
+              snippet: ((_g = t.replyRef) == null ? void 0 : _g.snippet) || (ref == null ? void 0 : ref.snippet) || ""
+            };
+          }
+          const last = ownerLast.get(t.handle || "");
+          ownerLast.set(t.handle || "", { href: t.href || "", snippet: (last == null ? void 0 : last.snippet) || snip(t.text || "") });
+          t.threadIdx = 0;
+          if (prevT && t.handle && t.handle === prevT.handle) {
+            const d0 = prevT.datetime ? new Date(prevT.datetime).getTime() : 0;
+            const d1 = t.datetime ? new Date(t.datetime).getTime() : 0;
+            if (d0 && d1 && d1 >= d0 && d1 - d0 < 9e4) threadRun += 1;
+            else threadRun = 0;
+          } else {
+            threadRun = 0;
+          }
+          if (threadRun > 0) t.threadIdx = threadRun + 1;
         }
-        const last = ownerLast.get(t.handle || "");
-        ownerLast.set(t.handle || "", { href: t.href || "", snippet: (last == null ? void 0 : last.snippet) || snip(t.text || "") });
-        t.threadIdx = 0;
-        if (prevT && t.handle && t.handle === prevT.handle) {
-          const d0 = prevT.datetime ? new Date(prevT.datetime).getTime() : 0;
-          const d1 = t.datetime ? new Date(t.datetime).getTime() : 0;
-          if (d0 && d1 && d1 >= d0 && d1 - d0 < 9e4) threadRun += 1;
-          else threadRun = 0;
-        } else {
-          threadRun = 0;
-        }
-        if (threadRun > 0) t.threadIdx = threadRun + 1;
         html += msgHtml(t, true);
         prevT = t;
       }
+      const mainPg = commentsManager.getRootPaginationState((pt == null ? void 0 : pt.id) || void 0);
+      detail._renderSig = computeCommentBatchSig(detail.replies || [], mainPg);
       if (!(detail.replies || []).length) {
-        html += detail.commentsPending ? `<div class="im-detail-loading">正在加载评论区…</div>` : `<div class="im-chat-empty"><p>尚未读取到原站评论，可下滑加载或切回原版查看</p></div>`;
+        html += detail.commentsPending ? `<div class="im-detail-loading">正在加载评论区…</div>` : `<div class="im-chat-empty"><p>尚未读取到原站评论，可点击加载更多或切回原版查看</p></div>`;
+        if (mainPg.status !== "idle" || mainPg.hasMore === true || mainPg.knownTotal !== null) {
+          html += renderRootPaginationHtml(mainPg);
+        }
       } else {
-        html += `<div class="im-detail-loadmore">${detail.commentsPaging ? "正在加载更多评论…" : ""}</div>`;
+        html += renderRootPaginationHtml(mainPg);
       }
       const keepTop = dbody.dataset.pinId && pt && dbody.dataset.pinId === pt.id ? dbody.scrollTop : 0;
       dbody.dataset.sig = pt ? pt.id : html;
@@ -14857,7 +18565,12 @@ ${hostCss}`;
       dbody.innerHTML = (pt ? threadPinHtml(pt) : `<div class="im-chat-empty"><p>正在加载视频…</p></div>`) + `<div class="im-detail-loading">正在加载评论区…</div>`;
       if (statusId) {
         const loadedHref = detailRenderedHref;
+        const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+        syncCommentsVideoScope({ preserveCache: true });
+        const reqTokens = commentsManager.getTokens();
         const failView = (what) => {
+          if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+          if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: statusId })) return;
           console.warn(`[xhs-im:detail] 加载失败(${what}) id=${statusId}`);
           const loading = dbody.querySelector(".im-detail-loading");
           if (loading) {
@@ -14868,6 +18581,8 @@ ${hostCss}`;
         <a class="im-native-open" href="${escapeHtml(target.targetUrl)}" target="_blank" rel="noopener">在B 站打开</a></div>`;
         };
         fetchTweetDetail(statusId).then((detail) => {
+          if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+          if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: statusId })) return;
           if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
           if (detail) {
             try {
@@ -15116,6 +18831,18 @@ ${hostCss}`;
     }
     function onMsgClick(e) {
       var _a;
+      const commentAction = e.target.closest("[data-comment-action]");
+      if (commentAction) {
+        e.preventDefault();
+        e.stopPropagation();
+        const act = commentAction.dataset.commentAction;
+        if (act === "load-more-root") {
+          requestLoadMoreRoot({ isRetry: false });
+        } else if (act === "retry-root") {
+          requestLoadMoreRoot({ isRetry: true });
+        }
+        return;
+      }
       const nativeReply = e.target.closest('[data-action="native-reply"]');
       if (nativeReply) {
         e.preventDefault();
@@ -15457,17 +19184,21 @@ ${hostCss}`;
       (_b = el.querySelector(".im-detail-expand")) == null ? void 0 : _b.addEventListener("click", async (e) => {
         e.stopPropagation();
         const btn = e.currentTarget;
+        if (btn.disabled) return;
         btn.disabled = true;
-        btn.title = "展开中…";
-        const n = await expandAllComments();
-        const replies = collectNoteComments(lastThreadDetail == null ? void 0 : lastThreadDetail.id);
-        if (lastThreadDetail == null ? void 0 : lastThreadDetail.detail) {
-          lastThreadDetail.detail.replies = replies;
-          renderDetailThread(lastThreadDetail.detail);
+        btn.title = "加载更多评论中…";
+        try {
+          const res = await expandAllComments();
+          if (res && !res.stale) {
+            if (res.addedCount > 0) toast(`已加载新增 ${res.addedCount} 条评论`);
+            else if (res.done) toast("已加载全部评论");
+            else if (res.timedOut) toast("评论加载超时，已保留已加载内容，请重试");
+            else if (!res.ok && !res.inFlight) toast("评论加载失败，已保留已加载内容，请重试");
+          }
+        } finally {
+          btn.disabled = false;
+          btn.title = "加载更多原站评论";
         }
-        toast(n ? `已展开 ${n} 处折叠评论` : replies.length ? "没有更多折叠评论" : "暂无评论");
-        btn.disabled = false;
-        btn.title = "加载更多原站评论";
       });
       (_c = el.querySelector(".im-detail-export")) == null ? void 0 : _c.addEventListener("click", (e) => {
         var _a2, _b2;
@@ -15557,13 +19288,17 @@ ${hostCss}`;
         if (pt) (_a = dbody.querySelector(".im-thread-pin")) == null ? void 0 : _a.setAttribute("data-pin-id", status.id);
         const loadedHref = detailRenderedHref;
         const reqGen = lifecycle ? lifecycle.getGeneration() : 0;
+        syncCommentsVideoScope({ preserveCache: true });
+        const reqTokens = commentsManager.getTokens();
         fetchTweetDetail(status.id).then((detail) => {
           if (lifecycle && !lifecycle.isGenerationActive(reqGen)) return;
+          if (!commentsManager.isTokenCurrent({ ...reqTokens, videoId: status.id })) return;
           if (detailView !== el || !el.classList.contains("is-open") || !isSamePlaybackTarget(detailRenderedHref, loadedHref)) return;
           if (detail) {
             try {
               lastThreadDetail = { id: String(status.id), detail };
               renderDetailThread(detail);
+              if (!(detail.replies || []).length) fillCommentsLater(status.id, el, loadedHref);
             } catch (err) {
               console.error("[xhs-im:detail] 兜底渲染评论抛异常:", err);
               dbody.innerHTML = `<div class="im-chat-empty"><p>该视频渲染失败</p>
@@ -15865,12 +19600,15 @@ ${hostCss}`;
         const unread = FAKE_UNREAD[i];
         if (filterUnread && !unread) continue;
         const id = "fake:" + i;
+        const summary = virtualChatStore.getSummary(id);
+        const previewText = summary.lastMessage ? `我：${summary.lastText}` : prev;
+        const timeText = summary.lastMessage ? summary.lastTime || FAKE_TIMES[i] : FAKE_TIMES[i];
         out.push(convRow({
           id,
           href: "#",
           name: isMaskTitle() ? disguiseTitle("fake:" + i) : nm,
-          preview: prev,
-          time: FAKE_TIMES[i],
+          preview: previewText,
+          time: timeText,
           unread,
           avatar: "",
           active: id === active2
@@ -16233,7 +19971,7 @@ ${hostCss}`;
       }
       if (window.top !== window.self) return;
       const version = USERSCRIPT_METADATA.version;
-      console.info(`[dingbili] v${version} (P1-05 player/account/editor) loaded, skin=${currentSkinId()}`);
+      console.info(`[dingbili] v${version} (P1-06 comments/virtual-chat) loaded, skin=${currentSkinId()}`);
       function injectStyle() {
         let style = document.getElementById(STYLE_ID);
         if (!style) {
@@ -16281,6 +20019,13 @@ ${hostCss}`;
           }, 100);
         });
         sessionScope.addListener(document, "bilishu-colleague-change", syncListFromFeed);
+        const unsubVchatSync = virtualChatStore.subscribeStorageSync(window, (detail) => {
+          if (active$1 && active$1.pane.isConnected && (!detail.chatId || detail.chatId === active$1.id)) {
+            active$1.render == null ? void 0 : active$1.render();
+          }
+          syncListFromFeed();
+        });
+        sessionScope.onDispose(() => unsubVchatSync());
         if (typeof window !== "undefined" && window.matchMedia) {
           try {
             const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -16373,6 +20118,10 @@ ${hostCss}`;
             closeImVideoModal();
             seen.clear();
             feedEngine.reset();
+            lastThreadDetail = null;
+            lastObservedPublishResult = null;
+            const nextVid = (statusInfo() == null ? void 0 : statusInfo().id) || "";
+            commentsManager.setActiveVideo(nextVid, { editorController: commentEditor, preserveCache: false });
           }
         }
         ensureShell();
@@ -16407,6 +20156,7 @@ ${hostCss}`;
           renderActiveShell(sessionScope);
         },
         onUnmountSession() {
+          commentsManager.resetSession({ editorController: commentEditor, clearCache: true, releaseEditor: false });
           removeShell();
           clearPending();
           clearBatchFallbackTimer();
@@ -16421,9 +20171,8 @@ ${hostCss}`;
           bodyWaitScheduled = false;
           detailRenderedHref = "";
           lastThreadDetail = null;
+          lastObservedPublishResult = null;
           commentPaging = false;
-          scope = "";
-          scopeHost = null;
           _feedSyncTimer = 0;
           quoteFloatHide = 0;
           activeSessionScope = null;
@@ -16462,6 +20211,30 @@ ${hostCss}`;
           editor: commentEditor.getState(),
           account: readNativeAccountState(document)
         }),
+        configurable: true
+      });
+      Object.defineProperty(window, "__dingbiliP106State", {
+        value: () => {
+          const commentsState = commentsManager.getState();
+          const editorState = commentEditor.getState();
+          const vchatDiag = virtualChatStore.getDiagnostics();
+          return {
+            version: USERSCRIPT_METADATA.version,
+            comments: {
+              ...commentsState,
+              lastPublishResult: lastObservedPublishResult || commentsState.lastPublishResult || null,
+              publicWriteCount
+            },
+            editor: editorState,
+            virtualChat: {
+              ...vchatDiag,
+              activeChatId: activeColleagueId(),
+              localSendCount,
+              publicWriteTriggeredByLocalChat: 0,
+              lastLocalSendResult
+            }
+          };
+        },
         configurable: true
       });
       lifecycle.syncNow("init");

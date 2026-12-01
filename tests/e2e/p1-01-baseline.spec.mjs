@@ -222,7 +222,7 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
     }
   });
 
-  test('T02 / PB-04 / PB-08 / KF-06 / KF-10: feed dedup, stale edit/remove baseline, colleague bounds & reload loss baseline', async ({ browser }) => {
+  test('T02 / PB-04 / PB-08 / KF-06 / KF-10: feed dedup, in-place update/remove, colleague bounds & reload persistence', async ({ browser }) => {
     const { context, page, pageErrors } = await setupIsolatedContext(browser);
     try {
       await page.goto('https://www.bilibili.com/', { waitUntil: 'domcontentloaded' });
@@ -276,12 +276,31 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       await page.locator('[data-id="fake:0"]').first().click();
       expect(await page.locator('.im-colleague-message.me').count()).toBe(100);
 
-      // KF-10 KNOWN FAILURE BASELINE (to be fixed in P1-06):
-      // Full page reload loses simulated colleague messages
+      // KF-10 FIXED IN P1-06:
+      // Full page reload persists simulated colleague messages without duplicating preset opening message
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('[data-id="fake:0"]').first().click();
       await expect(page.locator('.im-colleague-view[data-id="fake:0"]')).toBeVisible();
+      const afterReload = await page.evaluate(() => {
+        const presets = [...document.querySelectorAll('.im-colleague-message[data-preset="1"]')];
+        const meBubbles = [...document.querySelectorAll('.im-colleague-message.me .im-colleague-bubble')];
+        return {
+          presetCount: presets.length,
+          meCount: meBubbles.length,
+          firstText: meBubbles[0]?.textContent || '',
+          lastLen: (meBubbles.at(-1)?.textContent || '').length,
+        };
+      });
+      expect(afterReload).toEqual({
+        presetCount: 1,
+        meCount: 100,
+        firstText: 'local-msg-2',
+        lastLen: 5000,
+      });
+      await page.locator('[data-id="fake:1"]').first().click();
+      await expect(page.locator('.im-colleague-view[data-id="fake:1"]')).toBeVisible();
       expect(await page.locator('.im-colleague-message.me').count()).toBe(0);
+      expect(await page.locator('.im-colleague-message[data-preset="1"]').count()).toBe(1);
 
       expect(pageErrors).toEqual([]);
     } finally {
@@ -518,19 +537,18 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       });
       expect(await page.evaluate(() => window.__fixture.publishClicks)).toBe(0);
 
-      // KF-11 / DM4 KNOWN FAILURE BASELINE (to be fixed in P1-06):
-      // Clicking .im-detail-expand scrolls window once and unconditionally reports "没有更多折叠评论" (expandAllComments returns 0)
-      await page.evaluate(() => {
-        window.__fixture.scrollByCount = 0;
-        const origScrollBy = window.scrollBy.bind(window);
-        window.scrollBy = (...args) => {
-          window.__fixture.scrollByCount += 1;
-          return origScrollBy(...args);
-        };
-      });
+      // KF-11 / DM4 FIXED IN P1-06:
+      // Clicking .im-detail-expand delegates to commentsManager root pagination with honest unknown-total label & single in-flight guard
       await page.locator('.im-detail-expand').click();
-      await page.waitForTimeout(150);
-      expect(await page.evaluate(() => window.__fixture.scrollByCount)).toBe(1);
+      await expect(page.locator('.im-comments-pagination')).toHaveAttribute('data-pagination-status', 'loading');
+      await expect(page.locator('.im-comments-pagination .im-pagination-label')).toHaveText('已加载 1 条评论');
+      const rootPgState = await page.evaluate(() => window.__dingbiliP106State?.()?.comments?.pagination?.main || null);
+      expect(rootPgState).toMatchObject({
+        status: 'loading',
+        loadedCount: 1,
+        knownTotal: null,
+        actionCount: 1,
+      });
 
       // Exit to native via "原版评论" -> bili-comments returns to #comment-origin before #comment-sibling & unblocks publish
       await page.locator('.im-native-comment-fallback').click();

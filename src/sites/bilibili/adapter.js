@@ -1,4 +1,9 @@
 import { openNativeAccountEntry, readNativeAccountState } from './account-entry.js';
+import {
+  createCommentsManager,
+  extractCommentRecordsFromHost,
+  formatPaginationLabel,
+} from './comments-manager.js';
 import { createActionResult, normalizeSiteCapabilities } from '../../core/contracts.js';
 import { CARD, CHANNELS, PINNED } from './config.js';
 import { getBilibiliHostCss } from './host-styles.js';
@@ -33,35 +38,24 @@ function toUrl(input, base = 'https://www.bilibili.com/') {
   }
 }
 
-function collectShadowReplies(doc) {
+function collectShadowReplies(doc, videoIdStr = '') {
   const host = doc?.querySelector?.('bili-comments');
-  if (!host?.shadowRoot) return [];
-  const rows = [];
-  const seen = new Set();
-  const walk = (root) => {
-    if (!root?.querySelectorAll) return;
-    for (const el of root.querySelectorAll('[data-rpid], bili-comment-renderer')) {
-      const id = el.getAttribute?.('data-rpid') || el.shadowRoot?.querySelector?.('[data-rpid]')?.getAttribute?.('data-rpid') || '';
-      const author =
-        el.querySelector?.('.user-name, #user-name')?.textContent?.trim() ||
-        el.shadowRoot?.querySelector?.('.user-name, #user-name')?.textContent?.trim() ||
-        '评论用户';
-      const body =
-        el.querySelector?.('.reply-content, #content')?.textContent?.trim() ||
-        el.shadowRoot?.querySelector?.('.reply-content, #content')?.textContent?.trim() ||
-        '';
-      const key = id || `${author}:${body}`;
-      if (body && !seen.has(key)) {
-        seen.add(key);
-        rows.push({ id: key, author, text: body, time: '' });
-      }
-    }
-    for (const child of root.querySelectorAll('*')) {
-      if (child.shadowRoot) walk(child.shadowRoot);
-    }
-  };
-  walk(host.shadowRoot);
-  return rows;
+  if (!host) return [];
+  const extracted = extractCommentRecordsFromHost(host, { videoId: videoIdStr });
+  return extracted.roots.map((r) => ({
+    id: r.commentKey,
+    commentKey: r.commentKey,
+    rpid: r.rpid,
+    author: r.authorName,
+    text: r.bodyText || r.contentText,
+    contentText: r.contentText,
+    time: r.time,
+    images: r.images,
+    emojis: r.emojis,
+    historicalQuote: r.historicalQuote,
+    identityConfidence: r.identityConfidence,
+    subReplies: r.subReplies || [],
+  }));
 }
 
 /**
@@ -75,6 +69,11 @@ export function createBilibiliSiteAdapter({
   let revision = 0;
   let activePlayerRecord = null;
   let activeEditorRecord = null;
+  const commentsManager = createCommentsManager({
+    doc,
+    win,
+    getHost: () => doc?.querySelector?.('bili-comments') || null,
+  });
 
   function match(urlOrLocation) {
     const u = toUrl(urlOrLocation);
@@ -296,20 +295,46 @@ export function createBilibiliSiteAdapter({
     }
 
     const pin = route?.kind === 'video' ? readCurrentVideo() : null;
-    const detail = pin
-      ? {
-          pin: {
-            id: pin.id,
-            contentId: pin.id,
-            targetUrl: pin.href,
-            title: pin.text,
-            text: pin.text,
-            author: pin.name,
-            viewCount: pin.viewCount,
-          },
-          replies: collectShadowReplies(doc),
-        }
-      : null;
+    let detail = null;
+    if (pin) {
+      commentsManager.setActiveVideo(pin.id);
+      const scanned = commentsManager.scanComments({ videoId: pin.id });
+      const replies = scanned.roots.length
+        ? scanned.roots.map((r) => ({
+            id: r.commentKey,
+            commentKey: r.commentKey,
+            rpid: r.rpid,
+            author: r.authorName,
+            text: r.bodyText || r.contentText,
+            contentText: r.contentText,
+            time: r.time,
+            images: r.images,
+            emojis: r.emojis,
+            historicalQuote: r.historicalQuote,
+            identityConfidence: r.identityConfidence,
+            recycled: r.recycled,
+            subReplies: r.subReplies || [],
+            subPagination: r.subPagination,
+          }))
+        : collectShadowReplies(doc, pin.id);
+      detail = {
+        pin: {
+          id: pin.id,
+          contentId: pin.id,
+          targetUrl: pin.href,
+          title: pin.text,
+          text: pin.text,
+          author: pin.name,
+          viewCount: pin.viewCount,
+        },
+        replies,
+        pagination: {
+          main: scanned.mainPagination,
+          sub: scanned.subPagination,
+          mainLabel: formatPaginationLabel(scanned.mainPagination),
+        },
+      };
+    }
 
     let activeConversationId = 'explore';
     if (route?.kind === 'channel' && route.channelId) activeConversationId = route.channelId;
@@ -415,6 +440,16 @@ export function createBilibiliSiteAdapter({
     }
     if (intent.type === 'reply' || intent.type === 'cancelReply') {
       return createActionResult('pending', { reason: 'delegated-to-native-editor' });
+    }
+    if (intent.type === 'loadMoreComments' || intent.type === 'retryComments') {
+      const fn = intent.type === 'retryComments' ? commentsManager.retryRoot : commentsManager.loadMoreRoot;
+      fn();
+      return createActionResult('pending', { reason: 'comment-root-pagination-started' });
+    }
+    if (intent.type === 'loadMoreSubReplies' || intent.type === 'retrySubReplies') {
+      const fn = intent.type === 'retrySubReplies' ? commentsManager.retrySub : commentsManager.loadMoreSub;
+      fn(intent.commentKey || intent.id || '');
+      return createActionResult('pending', { reason: 'comment-sub-pagination-started' });
     }
     return createActionResult('unavailable', { reason: `unsupported-intent:${intent.type}` });
   }

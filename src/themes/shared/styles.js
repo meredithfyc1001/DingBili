@@ -10,6 +10,20 @@ html.im-theme .im-native-comment-dock{flex:none;position:relative;z-index:45;bac
 .im-reply-preview{font:12px/18px "Microsoft YaHei",sans-serif;color:#4e6ef2;background:#f0f4ff;border-left:2px solid #4e6ef2;padding:4px 8px;border-radius:4px;margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .im-native-comment-warning{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff2f0;border:1px solid #ffccc7;color:#cf1322;border-radius:6px;padding:6px 10px;margin:0 0 8px;font:12px/18px "Microsoft YaHei",sans-serif}
 .im-warning-fallback-btn{border:1px solid #ff7875;background:#fff;color:#cf1322;border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;flex:none}
+.im-native-publish-status{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:6px;padding:5px 10px;margin:0 0 8px;font:12px/18px "Microsoft YaHei",sans-serif;border:1px solid #d6e4ff;background:#f0f5ff;color:#1d39c4}
+.im-native-publish-status[hidden]{display:none!important}
+.im-native-publish-status[data-publish-status="confirmed"]{border-color:#b7eb8f;background:#f6ffed;color:#389e0d}
+.im-native-publish-status[data-publish-status="rejected"],.im-native-publish-status[data-publish-status="failed"],.im-native-publish-status[data-publish-status="blocked"]{border-color:#ffccc7;background:#fff2f0;color:#cf1322}
+.im-publish-retry-btn{border:1px solid currentColor;background:#fff;color:inherit;border-radius:4px;padding:2px 8px;cursor:pointer;font:inherit;flex:none}
+.im-comments-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 14px 16px;padding:8px 12px;border-radius:8px;border:1px solid var(--im-border,#e6e8eb);background:var(--im-card,#fff);font:12px/18px "Microsoft YaHei",sans-serif;color:var(--im-text-2,#4a4f5c)}
+.im-pagination-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.im-pagination-label{font-weight:500;color:var(--im-text,#1a1d24)}
+.im-pagination-status{color:var(--im-text-3,#8a8f99)}
+.im-comments-pagination[data-pagination-status="error"] .im-pagination-status,.im-comments-pagination[data-pagination-status="timeout"] .im-pagination-status{color:#cf1322}
+.im-pagination-btn,.im-comment-thread-more{border:1px solid #4e6ef2;background:#f0f4ff;color:#4e6ef2;border-radius:6px;padding:4px 12px;cursor:pointer;font:12px/18px "Microsoft YaHei",sans-serif;flex:none}
+.im-pagination-btn:disabled,.im-comment-thread-more:disabled{opacity:.5;cursor:default}
+.im-root-retry-btn,.im-comment-thread-more.im-retry-btn{border-color:#ff7875;background:#fff2f0;color:#cf1322}
+.im-comment-quote{font-size:12px;line-height:1.5;color:var(--im-text-2,#646a73);background:var(--im-hover,#f2f3f5);border-left:2px solid var(--im-accent,#4e6ef2);padding:4px 8px;border-radius:0 6px 6px 0;margin-bottom:6px;overflow-wrap:anywhere}
 .im-part-switcher{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .im-part-btn{border:1px solid #dcdfe5;background:#f7f8fa;color:#1f2329;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
 .im-part-btn.is-active{border-color:#4e6ef2;background:#eef2ff;color:#4e6ef2;font-weight:500}
@@ -18,6 +32,10 @@ html.im-theme .im-native-comment-dock{flex:none;position:relative;z-index:45;bac
 html.im-theme .im-colleague-view{position:absolute;inset:0;z-index:90;display:flex;flex-direction:column;background:#fff;color:#1f2329;min-height:0;color-scheme:light}
 .im-colleague-view>header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eff0f2;padding:14px 24px;min-height:66px;flex:none}
 .im-colleague-view>header>div{display:flex;align-items:center;gap:12px}.im-colleague-view>header strong{font-size:16px;font-weight:500}
+.im-local-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;font-size:11px;line-height:16px;font-weight:500;color:#4e6ef2;background:#eef2ff;border:1px solid #d6e4ff;vertical-align:middle}
+.im-colleague-author .im-local-badge{margin:0 6px}
+.im-colleague-storage-banner{display:flex;align-items:center;gap:8px;padding:8px 20px;background:#fffbe6;border-bottom:1px solid #ffe58f;color:#ad6800;font:12px/18px "Microsoft YaHei",sans-serif;flex:none}
+.im-colleague-storage-banner[hidden]{display:none!important}
 .im-colleague-close{border:0;background:transparent;font-size:28px;color:#767d87;cursor:pointer}
 .im-colleague-history{flex:1;min-height:0;overflow:auto;padding:24px}
 .im-colleague-message{display:flex;gap:12px;align-items:flex-start;margin-bottom:22px}.im-colleague-message>div{max-width:78%;min-width:0}
