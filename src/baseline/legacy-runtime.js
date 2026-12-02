@@ -1707,28 +1707,65 @@ export function startBaselineRuntime(options = {}) {
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   }
   function installSearchCapture(sessionScope) {
-    const observed = /* @__PURE__ */ new WeakSet();
-    const observers = [];
+    const SHADOW_OBSERVE_TAGS = new Set([
+      "bili-comments",
+      "bili-comments-header-renderer",
+      "bili-comment-thread-renderer",
+      "bili-comment-replies-renderer",
+      "bili-comment-box",
+    ]);
+    let activeHost = null;
+    const hostObservers = /* @__PURE__ */ new Map();
     const changed2 = () => document.dispatchEvent(new Event("bilishu-native-update"));
-    const scan = (root) => {
-      if (!root) return;
-      for (const el of root.querySelectorAll("*")) {
-        if (!el.shadowRoot) continue;
-        if (!observed.has(el.shadowRoot)) {
-          observed.add(el.shadowRoot);
-          const observer2 = new MutationObserver(changed2);
-          observer2.observe(el.shadowRoot, { childList: true, subtree: true, characterData: true });
-          observers.push(observer2);
-          sessionScope == null ? void 0 : sessionScope.addObserver(observer2);
-          changed2();
+    const clearHostObservers = () => {
+      for (const obs of hostObservers.values()) {
+        try {
+          obs.disconnect();
+        } catch {
         }
-        scan(el.shadowRoot);
+        sessionScope == null ? void 0 : sessionScope.removeObserver?.(obs);
+      }
+      hostObservers.clear();
+      activeHost = null;
+    };
+    const scanElement = (el, stats) => {
+      if (!el || !el.shadowRoot) return;
+      const sr = el.shadowRoot;
+      const tag = String(el.localName || el.tagName || "").toLowerCase();
+      if (SHADOW_OBSERVE_TAGS.has(tag) && !hostObservers.has(sr)) {
+        const observer2 = new MutationObserver(changed2);
+        observer2.observe(sr, { childList: true, subtree: true, characterData: true });
+        hostObservers.set(sr, observer2);
+        sessionScope == null ? void 0 : sessionScope.addObserver(observer2);
+        stats.added += 1;
+      }
+      for (const child of sr.querySelectorAll("*")) {
+        if (child.shadowRoot) scanElement(child, stats);
       }
     };
     const scanHost = () => {
       const host = document.querySelector("bili-comments");
-      if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) return;
-      scan(host.parentNode);
+      if (!host || !document.documentElement.classList.contains(ROOT_CLASS)) {
+        clearHostObservers();
+        return;
+      }
+      if (activeHost && activeHost !== host) {
+        clearHostObservers();
+      }
+      activeHost = host;
+      for (const [sr, obs] of hostObservers.entries()) {
+        if (!sr.host || !sr.host.isConnected) {
+          try {
+            obs.disconnect();
+          } catch {
+          }
+          sessionScope == null ? void 0 : sessionScope.removeObserver?.(obs);
+          hostObservers.delete(sr);
+        }
+      }
+      const stats = { added: 0 };
+      scanElement(host, stats);
+      if (stats.added > 0) changed2();
     };
     activeShadowScanHost = scanHost;
     scanHost();
@@ -1736,15 +1773,14 @@ export function startBaselineRuntime(options = {}) {
       sessionScope.setInterval(scanHost, 1e3);
       sessionScope.onDispose(() => {
         if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
-        observers.forEach((o) => o.disconnect());
-        observers.length = 0;
+        clearHostObservers();
       });
     } else {
       const timer2 = window.setInterval(scanHost, 1e3);
       window.addEventListener("pagehide", () => {
         if (activeShadowScanHost === scanHost) activeShadowScanHost = null;
         clearInterval(timer2);
-        observers.forEach((o) => o.disconnect());
+        clearHostObservers();
       }, { once: true });
     }
   }
@@ -1859,12 +1895,14 @@ export function startBaselineRuntime(options = {}) {
   function clearPending() {
     searchActionState.clear();
     contentObserver == null ? void 0 : contentObserver.disconnect();
+    activeSessionScope == null ? void 0 : activeSessionScope.removeObserver?.(contentObserver);
     contentObserver = null;
     clearTimeout(timer);
     timer = 0;
   }
   function waitForSearchChange() {
     contentObserver == null ? void 0 : contentObserver.disconnect();
+    activeSessionScope == null ? void 0 : activeSessionScope.removeObserver?.(contentObserver);
     contentObserver = null;
     const cards = ".bili-video-card,.video-card,.video-card-reco,.video-page-card-small,.rank-item";
     const mo = new MutationObserver((records2) => {

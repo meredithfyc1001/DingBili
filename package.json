@@ -1,6 +1,6 @@
 {
   "name": "dingbili",
-  "version": "0.1.0-p1.7",
+  "version": "0.1.0-p1.8",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -19,6 +19,8 @@
     "setup:tm:chrome": "node scripts/setup-tampermonkey-chrome.mjs",
     "test:tm:chrome": "node scripts/verify-tampermonkey-chrome.mjs",
     "test:p1-05:live": "node scripts/verify-p1-05-live.mjs",
+    "verify:p1-08:matrix": "node scripts/verify-p1-08-install-matrix.mjs",
+    "verify:p1-08:stress": "node scripts/verify-p1-08-stress.mjs",
     "test": "npm run build && npm run test:unit && npm run verify:repro && npm run test:e2e"
   },
   "devDependencies": {
