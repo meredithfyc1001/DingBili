@@ -10,6 +10,7 @@ import {
   createEnduranceLedger,
 } from '../../scripts/lib/p1-08-metrics.mjs';
 import { createSessionScope } from '../../src/core/ownership.js';
+import { USERSCRIPT_METADATA } from '../../src/userscript/metadata.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..', '..');
@@ -183,7 +184,7 @@ describe('P1-08 metrics ledger & release bundle audit (A08.2 / A08.3)', () => {
       true,
       `Bundle audit failed: ${audit.checks.filter((c) => !c.pass).map((c) => `${c.id}: ${c.detail}`).join('; ')}`,
     );
-    assert.equal(audit.stats.version, '0.1.0-p1.8');
+    assert.equal(audit.stats.version, USERSCRIPT_METADATA.version);
     assert.ok(audit.stats.bytes > 0);
     assert.equal(audit.stats.sha256.length, 64);
 
