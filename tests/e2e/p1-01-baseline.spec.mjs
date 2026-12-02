@@ -102,7 +102,7 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
     }
   });
 
-  test('T01 / PB-01 / PB-02 / KF-03 / KF-12: 3-theme switching, geometry, native FAB restore, and 900x800 narrow-window bug baseline', async ({ browser }) => {
+  test('T01 / PB-01 / PB-02 / KF-03 / KF-12: 3-theme switching, geometry, native FAB restore, and 900x800 narrow-window fix', async ({ browser }) => {
     const { context, page, pageErrors } = await setupIsolatedContext(browser);
     try {
       await page.goto('https://www.bilibili.com/', { waitUntil: 'domcontentloaded' });
@@ -196,13 +196,14 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
       expect(await page.evaluate(() => window.__dingbiliAdapters?.()?.themeId)).toBe('dingtalk');
       expect(await page.evaluate(() => localStorage.getItem('bilishu-im-skin'))).toBeNull();
 
-      // KF-12 KNOWN FAILURE BASELINE (to be fixed in P1-07):
-      // At 900x800 on DingTalk, clicking fake:0 inserts .im-colleague-view but width is 0 because im-topic-open is never toggled
+      // KF-12 FIXED IN P1-07:
+      // At 900x800 on DingTalk, clicking fake:0 sets im-topic-open and reveals .im-colleague-view with non-zero width;
+      // closing it returns to the list cleanly.
       await page.setViewportSize({ width: 900, height: 800 });
       const fakeRow = page.locator('[data-id="fake:0"]').first();
       await expect(fakeRow).toBeVisible();
       await fakeRow.click();
-      await expect(page.locator('.im-colleague-view[data-id="fake:0"]')).toHaveCount(1);
+      await expect(page.locator('.im-colleague-view[data-id="fake:0"]')).toBeVisible();
       const narrowState = await page.evaluate(() => {
         const panel = document.querySelector('.im-chat-panel');
         const col = document.querySelector('.im-colleague-view');
@@ -212,9 +213,16 @@ test.describe('P1-01 Frozen Behavior Baseline & Single-File Build (A01)', () => 
           colleagueWidth: col ? Math.round(col.getBoundingClientRect().width) : -1,
         };
       });
-      expect(narrowState.hasTopicOpenClass).toBe(false);
-      expect(narrowState.chatDisplay).toBe('none');
-      expect(narrowState.colleagueWidth).toBe(0);
+      expect(narrowState.hasTopicOpenClass).toBe(true);
+      expect(narrowState.chatDisplay).toBe('flex');
+      expect(narrowState.colleagueWidth).toBeGreaterThan(0);
+
+      await page.locator('.im-colleague-close').click();
+      await expect(page.locator('.im-colleague-view')).toHaveCount(0);
+      await expect.poll(() =>
+        page.evaluate(() => document.documentElement.classList.contains('im-topic-open')),
+      ).toBe(false);
+      await expect(fakeRow).toBeVisible();
 
       expect(pageErrors).toEqual([]);
     } finally {

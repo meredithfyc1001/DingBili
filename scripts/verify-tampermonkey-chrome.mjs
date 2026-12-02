@@ -564,6 +564,31 @@ async function main() {
     assert.equal(mainResult.msgCount, 1);
     await testPage.screenshot({ path: path.join(evidenceDir, '03-www-main-injected.png') });
 
+    // 1b. P1-07 narrow-window (900x800) open & return check via real Tampermonkey
+    await testPage.setViewportSize({ width: 900, height: 800 });
+    await testPage.locator('[data-id="fake:0"]').first().click();
+    await testPage.locator('.im-colleague-view[data-id="fake:0"]').waitFor({ state: 'visible', timeout: 5_000 });
+    const narrowTmCheck = await testPage.evaluate(() => {
+      const panel = document.querySelector('.im-chat-panel');
+      const col = document.querySelector('.im-colleague-view');
+      return {
+        hasTopicOpen: document.documentElement.classList.contains('im-topic-open'),
+        chatDisplay: panel ? getComputedStyle(panel).display : '',
+        colleagueWidth: col ? Math.round(col.getBoundingClientRect().width) : -1,
+      };
+    });
+    assert.equal(narrowTmCheck.hasTopicOpen, true);
+    assert.equal(narrowTmCheck.chatDisplay, 'flex');
+    assert.ok(narrowTmCheck.colleagueWidth > 0);
+    await testPage.screenshot({ path: path.join(evidenceDir, '03b-www-narrow-900x800-colleague.png') });
+    await testPage.locator('.im-colleague-close').click();
+    await testPage.locator('[data-id="fake:0"]').first().waitFor({ state: 'visible', timeout: 5_000 });
+    const narrowReturnedToList = await testPage.evaluate(
+      () => !document.documentElement.classList.contains('im-topic-open'),
+    );
+    assert.equal(narrowReturnedToList, true);
+    await testPage.setViewportSize({ width: 1440, height: 900 });
+
     // 2. Search subdomain match (search.bilibili.com)
     await testPage.goto('https://search.bilibili.com/all?keyword=%E9%9F%B3%E4%B9%90', {
       waitUntil: 'domcontentloaded',
@@ -671,6 +696,7 @@ async function main() {
       syntheticChecks: {
         metadataParsedInInstallDialog: 'PASS',
         mainSiteMatch: mainResult,
+        narrow900Check: { ...narrowTmCheck, returnedToList: narrowReturnedToList },
         searchSubdomainMatch: searchResult,
         iframeNoframes: iframeResult,
         unsupportedRouteNative: unsupportedResult,

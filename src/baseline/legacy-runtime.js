@@ -67,6 +67,11 @@ import { createLifecycleCoordinator } from "../core/lifecycle.js";
 import { createDocumentOwnership } from "../core/ownership.js";
 import { createPreferenceStore } from "../core/preferences.js";
 import { createAdapterRegistry } from "../core/registry.js";
+import {
+  createViewportLayoutController,
+  NARROW_BREAKPOINT_PX,
+  resolveDecorativeAction,
+} from "../core/viewport-layout.js";
 import { createVirtualChatStore } from "../core/virtual-chat-store.js";
 import { createBilibiliSiteAdapter } from "../sites/bilibili/adapter.js";
 import { getBilibiliHostCss } from "../sites/bilibili/host-styles.js";
@@ -123,6 +128,9 @@ export function startBaselineRuntime(options = {}) {
   let delegatingPublishFromManager = false;
 
   const ownership = createDocumentOwnership(document);
+  let decorativeClickCount = 0;
+  let lastDecorativeAction = null;
+  let viewportLayout = null;
   let lifecycle = null;
   let activeSessionScope = null;
   let activeImgModalClose = null;
@@ -1163,13 +1171,27 @@ export function startBaselineRuntime(options = {}) {
       el.inert = true;
     }
   }
-  function closeColleagueChat() {
+  function closeColleagueChat({ restoreFocus = false } = {}) {
     if (!active$1) return;
     const old = active$1;
     active$1 = null;
     old.pane.remove();
     for (const [el, inert] of old.inert) if (el.isConnected) el.inert = inert;
+    if (restoreFocus && viewportLayout?.getState?.().isNarrow) {
+      viewportLayout.returnToList();
+    }
     changed();
+    if (restoreFocus) {
+      const row = document.querySelector(`.im-list-body .im-conv[data-id="${CSS.escape(String(old.id))}"]`);
+      const target = (row && row.offsetParent !== null && row) || (old.originFocus?.isConnected && old.originFocus.offsetParent !== null && old.originFocus) || document.querySelector(".im-list-body .im-conv.active");
+      if (target && typeof target.focus === "function") {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    }
   }
   function formatStorageDegradeReason(reason) {
     if (reason === "quota-exceeded") return "存储配额已满";
@@ -1211,8 +1233,10 @@ export function startBaselineRuntime(options = {}) {
     const data = COLLEAGUES.find((c) => c.id === id), panel = document.querySelector(".im-chat-panel");
     if (!data || !panel) return;
     if ((active$1 == null ? void 0 : active$1.id) === id) return;
-    closeColleagueChat();
+    const originFocus = document.activeElement;
+    closeColleagueChat({ restoreFocus: false });
     if (activeVideoModal) closeImVideoModal();
+    viewportLayout?.openConversation(id, { triggerId: id, kind: "colleague" });
     const pane = document.createElement("section");
     pane.className = "im-colleague-view";
     pane.dataset.id = id;
@@ -1253,12 +1277,12 @@ export function startBaselineRuntime(options = {}) {
       body.scrollTop = body.scrollHeight;
       renderColleagueStorageBanner(pane, storageStatus);
     }
-    active$1 = { id, pane, inert, render };
-    pane.querySelector(".im-colleague-close").onclick = closeColleagueChat;
+    active$1 = { id, pane, inert, render, originFocus };
+    pane.querySelector(".im-colleague-close").onclick = () => closeColleagueChat({ restoreFocus: true });
     pane.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        closeColleagueChat();
+        closeColleagueChat({ restoreFocus: true });
       }
     });
     const textarea = pane.querySelector("textarea");
@@ -2243,7 +2267,11 @@ export function startBaselineRuntime(options = {}) {
       }
       const act = e.target.closest("[data-act]");
       if (!act || !bar.contains(act)) return;
-      toast(act.dataset.act === "create" ? "装饰按钮 · 创建" : "装饰按钮 · 投屏");
+      const label = act.dataset.act === "create" ? "创建" : "投屏";
+      const info = resolveDecorativeAction({ key: act.dataset.act, label, category: "titlebar" });
+      decorativeClickCount += 1;
+      lastDecorativeAction = info;
+      toast(info.notice);
     });
   }
   function ensureTitlebar() {
@@ -2263,14 +2291,15 @@ export function startBaselineRuntime(options = {}) {
     const src = acc.avatarSrc;
     const name = acc.displayName;
     const accountTitle = acc.signedIn ? `${name} · 点击进入个人空间` : `${name} · 点击打开 B 站登录`;
+    const darkOn = isDarkEffective();
     const html = `
     <button type="button" class="me-chip" data-act="account" title="${escapeHtml(accountTitle)}" aria-label="${escapeHtml(accountTitle)}">
       <div class="im-rail-avatar">${personAvatarHtml("im-rail-me-ava", name, src, "me", true)}</div>
     </button>
     <div class="title-actions">
-      <button type="button" class="t-btn im-dark-toggle" title="深色模式">${isDarkEffective() ? ICONS.sun : ICONS.moon}</button>
-      <button type="button" class="t-btn" data-act="cast" title="投屏"><span class="dot"></span>${ICONS.monitor}</button>
-      <button type="button" class="t-btn" data-act="create" title="创建">${ICONS.plus}</button>
+      <button type="button" class="t-btn im-dark-toggle${darkOn ? " is-on" : ""}" aria-pressed="${darkOn}" title="${darkOn ? "切换浅色模式" : "切换深色模式"}" aria-label="${darkOn ? "切换浅色模式" : "切换深色模式"}">${darkOn ? ICONS.sun : ICONS.moon}</button>
+      <button type="button" class="t-btn" data-act="cast" data-decorative="1" title="投屏（仅外观装饰，未接入真实企业 IM 服务）" aria-label="投屏（仅外观装饰，未接入真实企业 IM 服务）"><span class="dot"></span>${ICONS.monitor}</button>
+      <button type="button" class="t-btn" data-act="create" data-decorative="1" title="创建（仅外观装饰，未接入真实企业 IM 服务）" aria-label="创建（仅外观装饰，未接入真实企业 IM 服务）">${ICONS.plus}</button>
     </div>`;
     if (bar.dataset.sig === html) return bar;
     bar.dataset.sig = html;
@@ -2570,8 +2599,37 @@ export function startBaselineRuntime(options = {}) {
     </div>
   </div>`;
   }
+  function focusListRow(targetId) {
+    let row = null;
+    if (targetId) {
+      row = [...document.querySelectorAll(".im-list-body .im-conv")].find(
+        (el) => el.dataset.id === String(targetId),
+      ) || null;
+    }
+    const target = row || document.querySelector(".im-list-body .im-conv.active") || document.querySelector(".im-list-body .im-conv");
+    if (target && typeof target.focus === "function") {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
+      }
+    }
+  }
+  function returnToListInNarrowView({ focusList = true } = {}) {
+    if (activeColleagueId()) {
+      closeColleagueChat({ restoreFocus: false });
+    }
+    if (detailView && detailView.classList.contains("is-open")) {
+      closeDetailTo({ returnToList: true });
+    }
+    const ret = viewportLayout ? viewportLayout.returnToList() : { focusTargetId: "" };
+    if (focusList) {
+      focusListRow(ret?.focusTargetId);
+    }
+    return ret;
+  }
   function ensureChatPanel() {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     let panel = document.querySelector(".im-chat-panel");
     if (!panel) {
       panel = document.createElement("div");
@@ -2579,6 +2637,7 @@ export function startBaselineRuntime(options = {}) {
       panel.innerHTML = `
       <div class="im-chat-header">
         <div class="im-chat-head-main">
+          <button type="button" class="im-icon-btn im-narrow-back-btn" data-act="narrow-back" aria-label="返回会话列表" title="返回会话列表">${ICONS.chevrons}</button>
           <span class="im-chat-avatar"></span>
           <div class="im-chat-titles">
             <div class="im-chat-title-row">
@@ -2591,7 +2650,7 @@ export function startBaselineRuntime(options = {}) {
         <div class="im-chat-tools"></div>
         <div class="im-chat-actions">
           <button type="button" class="im-icon-btn" data-act="refresh" title="刷新">${ICONS.refresh}</button>
-          <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
+          <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" aria-pressed="${isHideMedia()}" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
         </div>
       </div>
       <div class="im-chat-body"><div class="im-feed-col"></div></div>
@@ -2603,16 +2662,41 @@ export function startBaselineRuntime(options = {}) {
       </div>`;
       (document.body || document.documentElement).appendChild(panel);
       bindComposer(panel);
+      (_d = panel.querySelector('[data-act="narrow-back"]')) == null ? void 0 : _d.addEventListener("click", (e) => {
+        e.stopPropagation();
+        returnToListInNarrowView({ focusList: true });
+      });
+      panel.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        if (e.isComposing || e.keyCode === 229) return;
+        if (
+          activeColleagueId() ||
+          (detailView && detailView.classList.contains("is-open")) ||
+          active ||
+          menu ||
+          document.querySelector(".im-search-view, .im-img-modal, .im-video-modal")
+        ) {
+          return;
+        }
+        const vp = viewportLayout?.getState?.();
+        if (vp && vp.isNarrow && vp.topicOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          returnToListInNarrowView({ focusList: true });
+        }
+      });
       (_a = panel.querySelector('[data-act="hide-media"]')) == null ? void 0 : _a.addEventListener("click", (e) => {
         e.stopPropagation();
         const on = !isHideMedia();
         setHideMedia(on);
-        document.documentElement.classList.toggle("im-hide-media", on);
+        ownership.toggleRootClass("im-hide-media", on);
         syncChatHeader(panel);
         const listBtn = document.querySelector(".im-list-panel .im-hide-media-toggle");
         if (listBtn) {
           listBtn.classList.toggle("is-on", on);
+          listBtn.setAttribute("aria-pressed", String(on));
           listBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
+          listBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
         }
         toast(on ? "已开启纯文本摸鱼模式（隐藏图片与视频）" : "已恢复显示图片与视频");
       });
@@ -2699,6 +2783,7 @@ export function startBaselineRuntime(options = {}) {
     if (mediaBtn) {
       const on = isHideMedia();
       mediaBtn.classList.toggle("is-on", on);
+      mediaBtn.setAttribute("aria-pressed", String(on));
       mediaBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
       mediaBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
     }
@@ -3967,12 +4052,30 @@ export function startBaselineRuntime(options = {}) {
     detailView == null ? void 0 : detailView.classList.toggle("is-open", open);
     syncComposerPlaceholder();
   }
-  function closeDetailTo() {
+  function closeDetailTo({ returnToList = false } = {}) {
+    const curTargetId = activeColleagueId() || chatIdFromRoute();
     closeDetailDrawer();
     if (statusInfo()) {
       const ret = readVideoReturnOrigin();
       const target = resolveSafeBilibiliUrl(ret == null ? void 0 : ret.returnUrl) || resolveChannelUrl(pinnedById(chatIdFromRoute()));
       if (target) navigateX(target);
+    }
+    if (returnToList) {
+      const retInfo = viewportLayout ? viewportLayout.returnToList() : { focusTargetId: curTargetId };
+      focusListRow(retInfo?.focusTargetId || curTargetId);
+    } else if (viewportLayout?.getState?.().isNarrow) {
+      const narrowBack = document.querySelector(".im-narrow-back-btn");
+      if (narrowBack && narrowBack.offsetParent !== null) {
+        try {
+          narrowBack.focus({ preventScroll: true });
+        } catch {
+          narrowBack.focus();
+        }
+      } else {
+        focusListRow(curTargetId);
+      }
+    } else {
+      focusListRow(curTargetId);
     }
   }
   function ensureDetailView() {
@@ -3984,7 +4087,7 @@ export function startBaselineRuntime(options = {}) {
     el.className = "im-detail-view";
     el.innerHTML = `
     <div class="im-detail-head">
-      <button type="button" class="im-icon-btn im-detail-back" title="返回">${ICONS.chevrons}</button>
+      <button type="button" class="im-icon-btn im-detail-back" aria-label="返回" title="返回">${ICONS.chevrons}</button>
       <div class="im-detail-titles">
         <span class="im-detail-title"></span>
         <span class="im-detail-sub"></span>
@@ -4017,7 +4120,17 @@ export function startBaselineRuntime(options = {}) {
     gutter.addEventListener("pointerup", () => {
       dragging = 0;
     });
-    (_a = el.querySelector(".im-detail-back")) == null ? void 0 : _a.addEventListener("click", closeDetailTo);
+    (_a = el.querySelector(".im-detail-back")) == null ? void 0 : _a.addEventListener("click", () => closeDetailTo());
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (active) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      const t = e.target;
+      if (t && t.closest?.("bili-comments, input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeDetailTo();
+    });
     (_b = el.querySelector(".im-detail-expand")) == null ? void 0 : _b.addEventListener("click", async (e) => {
       e.stopPropagation();
       const btn = e.currentTarget;
@@ -4099,6 +4212,7 @@ export function startBaselineRuntime(options = {}) {
     const el = ensureDetailView();
     if (!el) return true;
     setDetailOpen(true);
+    viewportLayout?.openConversation("video:" + status.id, { kind: "detail" });
     const dbody = el.querySelector(".im-detail-body");
     const art = findTweetArticle(status.id);
     let pt = art && extractTweet(art);
@@ -4188,7 +4302,11 @@ export function startBaselineRuntime(options = {}) {
   }
   function itemHtml(it, active2) {
     const icon2 = railIcon(it.icon);
-    return `<div class="im-rail-item${active2 ? " active" : ""}" data-key="${it.key}" data-path="${it.path || ""}" role="button" tabindex="0">
+    const isDeco = !it.path;
+    const decoAttrs = isDeco
+      ? ` data-decorative="1" title="${escapeHtml(it.label)}（仅外观装饰，未接入真实企业 IM 服务）" aria-label="${escapeHtml(it.label)}（仅外观装饰，未接入真实企业 IM 服务）"`
+      : "";
+    return `<div class="im-rail-item${active2 ? " active" : ""}" data-key="${it.key}" data-path="${it.path || ""}" role="button" tabindex="0"${decoAttrs}>
     ${icon2}<span>${it.label}</span>
     ${it.dot ? '<i class="im-rail-dot"></i>' : ""}
     <span class="im-rail-badge" hidden></span>
@@ -4233,13 +4351,14 @@ export function startBaselineRuntime(options = {}) {
     const search = skin.compact ? "" : `<button class="im-search-launcher" type="button" aria-label="搜索 (Ctrl + K)">${ICONS.search}<span>搜索 (Ctrl + K)</span></button>`;
     const groups = skin.groups ? `<div class="im-rail-groups"><div class="im-rail-group-title"><span>分组</span></div>
         ${[["unread", "未读", "mail"], ["at", "@我", "at"], ["single", "单聊", "user"], ["group", "群聊", "msg"], ["marked", "标记", "bookmark"]].map(
-      ([k, l, i]) => `<div class="im-rail-item" data-group="${k}" role="button">${ICONS[i] || ICONS.msg}<span>${l}</span></div>`
+      ([k, l, i]) => `<div class="im-rail-item" data-group="${k}" data-decorative="1" role="button" tabindex="0" title="${l}（仅外观装饰，未接入真实企业 IM 服务）" aria-label="${l}（仅外观装饰，未接入真实企业 IM 服务）">${ICONS[i] || ICONS.msg}<span>${l}</span></div>`
     ).join("")}
       </div>` : "";
-    const bottomActions = skin.actions === "rail-bottom" ? `<div class="im-rail-item im-dark-toggle" role="button">${isDarkEffective() ? ICONS.sun : ICONS.moon}<span>${isDarkEffective() ? "浅色" : "深色"}</span></div>
-       <div class="im-rail-item xim-skin-btn" role="button">${ICONS.swap}<span>切换外观</span></div>` : "";
+    const darkOn = isDarkEffective();
+    const bottomActions = skin.actions === "rail-bottom" ? `<div class="im-rail-item im-dark-toggle${darkOn ? " is-on" : ""}" role="button" tabindex="0" aria-pressed="${darkOn}" title="${darkOn ? "切换浅色模式" : "切换深色模式"}">${darkOn ? ICONS.sun : ICONS.moon}<span>${darkOn ? "浅色" : "深色"}</span></div>
+       <div class="im-rail-item xim-skin-btn" role="button" tabindex="0">${ICONS.swap}<span>切换外观</span></div>` : "";
     rail.innerHTML = `${head}${search}<div class="im-rail-items">${real}${deco}${groups}</div>
-    <div class="im-rail-bottom">${bottomActions}<div class="im-rail-item" data-key="more" role="button">${ICONS.more}<span>更多</span></div></div>`;
+    <div class="im-rail-bottom">${bottomActions}<div class="im-rail-item" data-key="more" data-decorative="1" role="button" tabindex="0" title="更多（仅外观装饰，未接入真实企业 IM 服务）" aria-label="更多（仅外观装饰，未接入真实企业 IM 服务）">${ICONS.more}<span>更多</span></div></div>`;
     (_a = rail.querySelector(".im-rail-org-chip")) == null ? void 0 : _a.addEventListener("click", () => {
       const v = window.prompt("团队名称", getOrgName());
       if (v == null) return;
@@ -4283,14 +4402,22 @@ export function startBaselineRuntime(options = {}) {
       rail.dataset.bound = "1";
       rail.addEventListener("keydown", (e) => {
         const input = e.target.closest(".im-rail-search-input");
-        if (!input || e.key !== "Enter") return;
-        const v = input.value.trim();
-        if (!v) return;
-        e.preventDefault();
-        input.blur();
-        setChatId("search");
-        navigateSearch(v);
-        resetChatMessages();
+        if (input && e.key === "Enter") {
+          const v = input.value.trim();
+          if (!v) return;
+          e.preventDefault();
+          input.blur();
+          setChatId("search");
+          navigateSearch(v);
+          resetChatMessages();
+          return;
+        }
+        if (e.key === "Enter" || e.key === " ") {
+          const item = e.target.closest(".im-rail-item");
+          if (!item || !rail.contains(item)) return;
+          e.preventDefault();
+          item.click();
+        }
       });
       rail.addEventListener("click", (e) => {
         const btn = e.target.closest(".im-rail-item");
@@ -4301,7 +4428,15 @@ export function startBaselineRuntime(options = {}) {
           navigateX(path);
           return;
         }
-        toast("装饰按钮");
+        const label = btn.querySelector("span")?.textContent?.trim() || btn.dataset.key || btn.dataset.group || "功能";
+        const info = resolveDecorativeAction({
+          key: btn.dataset.key || btn.dataset.group || "deco",
+          label,
+          category: "rail",
+        });
+        decorativeClickCount += 1;
+        lastDecorativeAction = info;
+        toast(info.notice);
       });
     }
     refreshMe(rail);
@@ -4403,7 +4538,7 @@ export function startBaselineRuntime(options = {}) {
       <button type="button" class="im-icon-btn im-mask-anon-toggle${isMaskAvatar() && isMaskTitle() ? " is-on" : ""}" data-act="mask-anon" title="匿名模式：一键开关头像与标题伪装">${ICONS.disguise}</button>
       <button type="button" class="im-icon-btn im-mask-avatar-toggle${isMaskAvatar() ? " is-on" : ""}" data-act="mask-ava" title="伪装头像">${ICONS.eyes}</button>
       <button type="button" class="im-icon-btn im-mask-title-toggle${isMaskTitle() ? " is-on" : ""}" data-act="mask-title" title="伪装标题">${ICONS.win}</button>
-      <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
+      <button type="button" class="im-icon-btn im-hide-media-toggle${isHideMedia() ? " is-on" : ""}" data-act="hide-media" aria-pressed="${isHideMedia()}" title="${isHideMedia() ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式"}">${isHideMedia() ? ICONS.imageOff : ICONS.image}</button>
       <button type="button" class="im-icon-btn xim-skin-btn" title="切换外观">${ICONS.swap}</button>
     </div>`;
     if (head.dataset.sig === html) return;
@@ -4487,7 +4622,7 @@ export function startBaselineRuntime(options = {}) {
     body.innerHTML = html;
   }
   function convRow(it) {
-    return `<a class="im-conv${it.active ? " active" : ""}" href="${escapeHtml(it.href || "#")}" data-id="${escapeHtml(it.id)}">
+    return `<a class="im-conv${it.active ? " active" : ""}"${it.active ? ' aria-current="true"' : ""} href="${escapeHtml(it.href || "#")}" data-id="${escapeHtml(it.id)}">
     ${convAvatarHtml(it.id, it.name, it.avatar, true)}
     <span class="im-conv-info">
       <span class="im-conv-top">
@@ -4502,6 +4637,24 @@ export function startBaselineRuntime(options = {}) {
   </a>`;
   }
   function onListKeydown(e) {
+    const conv = e.target.closest(".im-conv");
+    if (conv) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const rows = [...document.querySelectorAll(".im-list-body .im-conv")];
+        const idx = rows.indexOf(conv);
+        if (idx !== -1 && rows.length > 0) {
+          const nextIdx = (idx + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+          rows[nextIdx]?.focus();
+        }
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        conv.click();
+        return;
+      }
+    }
     const input = e.target.closest(".im-list-search-input");
     if (!input || e.key !== "Enter") return;
     if (e.isComposing || e.keyCode === 229 || listImeComposing || Date.now() - listImeEndedAt < 40) {
@@ -4540,11 +4693,12 @@ export function startBaselineRuntime(options = {}) {
       } else if (a === "hide-media") {
         const on = !isHideMedia();
         setHideMedia(on);
-        document.documentElement.classList.toggle("im-hide-media", on);
+        ownership.toggleRootClass("im-hide-media", on);
         ensureListPanel();
         const chatBtn = document.querySelector(".im-chat-panel .im-hide-media-toggle");
         if (chatBtn) {
           chatBtn.classList.toggle("is-on", on);
+          chatBtn.setAttribute("aria-pressed", String(on));
           chatBtn.innerHTML = on ? ICONS.imageOff : ICONS.image;
           chatBtn.title = on ? "显示媒体（图片/视频）" : "隐藏媒体：纯文本摸鱼模式";
         }
@@ -4566,11 +4720,45 @@ export function startBaselineRuntime(options = {}) {
       ensureListPanel();
       return;
     }
-    closeColleagueChat();
+    closeColleagueChat({ restoreFocus: false });
     setChatId(id);
+    viewportLayout?.openConversation(id, {
+      triggerId: id,
+      kind: id.startsWith("dm:") ? "dm" : "channel",
+    });
+    const focusAfterNarrowSwitch = () => {
+      if (viewportLayout?.getState?.().isNarrow) {
+        const backBtn = document.querySelector(".im-narrow-back-btn");
+        if (backBtn && backBtn.offsetParent !== null) {
+          try {
+            backBtn.focus({ preventScroll: true });
+          } catch {
+            backBtn.focus();
+          }
+        }
+      }
+    };
+    const markPendingNarrowNav = (targetHref = "") => {
+      try {
+        window.sessionStorage.setItem(
+          "dingbili-narrow-nav",
+          JSON.stringify({
+            id,
+            targetHref: String(targetHref || ""),
+            fromHref: location.href,
+            narrow: Boolean(viewportLayout?.getState?.().isNarrow),
+            ts: Date.now(),
+          }),
+        );
+      } catch {
+      }
+    };
     if (id.startsWith("dm:")) {
-      navigateX(conv.getAttribute("href") || `/messages/${id.slice(3)}`);
+      const dmHref = conv.getAttribute("href") || `/messages/${id.slice(3)}`;
+      markPendingNarrowNav(resolveSafeBilibiliUrl(dmHref, location.href) || dmHref);
+      navigateX(dmHref);
       resetChatMessages();
+      focusAfterNarrowSwitch();
       return;
     }
     const pin = PINNED.find((p) => p.id === id);
@@ -4578,12 +4766,16 @@ export function startBaselineRuntime(options = {}) {
       const targetHref = resolveChannelUrl(pin) || pin.path;
       if (pin.id === "profile") {
         const p = nativeProfilePath();
-        navigateX(p || targetHref);
+        const dest = p || targetHref;
+        markPendingNarrowNav(resolveSafeBilibiliUrl(dest, location.href) || dest);
+        navigateX(dest);
       } else if (pin.id === chatIdFromRoute() && (routeKind() === "explore" || routeKind() === "channel")) {
         refreshHomeFeed({ allowReloadFallback: true });
       } else {
+        markPendingNarrowNav(resolveSafeBilibiliUrl(targetHref, location.href) || targetHref);
         navigateX(targetHref);
       }
+      focusAfterNarrowSwitch();
       return;
     }
   }
@@ -4629,26 +4821,59 @@ export function startBaselineRuntime(options = {}) {
     return strip;
   }
   let menu = null;
+  let skinMenuAnchor = null;
+  let menuDocKeyHandler = null;
   let bound = false;
-  function close() {
+  function close({ restoreFocus = false } = {}) {
+    if (menuDocKeyHandler) {
+      document.removeEventListener("keydown", menuDocKeyHandler, true);
+      menuDocKeyHandler = null;
+    }
+    const anchor = skinMenuAnchor;
+    skinMenuAnchor = null;
     menu == null ? void 0 : menu.remove();
     menu = null;
+    if (restoreFocus && anchor && anchor.isConnected && anchor.offsetParent !== null) {
+      try {
+        anchor.focus({ preventScroll: true });
+      } catch {
+        anchor.focus();
+      }
+    }
   }
   function toggleSkinMenu(anchor) {
     if (menu) {
-      close();
+      close({ restoreFocus: true });
       return;
     }
     const el = document.createElement("div");
     el.className = "xim-skin-menu";
-    el.innerHTML = `<button type="button" class="xim-skin-item${currentSkinId() === DEFAULT_SKIN_ID ? " active" : ""}" data-mode="default">
+    el.setAttribute("role", "menu");
+    el.setAttribute("aria-label", "切换外观");
+    el.innerHTML = `<button type="button" role="menuitemradio" aria-checked="${currentSkinId() === DEFAULT_SKIN_ID}" class="xim-skin-item${currentSkinId() === DEFAULT_SKIN_ID ? " active" : ""}" data-mode="default">
       <span>切回默认 · ${SKINS[DEFAULT_SKIN_ID].label}</span>${currentSkinId() === DEFAULT_SKIN_ID ? `<span class="ok">${ICONS.check}</span>` : ""}
     </button>
     <div class="xim-skin-sep"></div>` + SKIN_ORDER.map(
-      (id) => `<button type="button" class="xim-skin-item${id === currentSkinId() ? " active" : ""}" data-skin="${id}">
+      (id) => `<button type="button" role="menuitemradio" aria-checked="${id === currentSkinId()}" class="xim-skin-item${id === currentSkinId() ? " active" : ""}" data-skin="${id}">
         <span>${SKINS[id].label}</span>${id === currentSkinId() ? `<span class="ok">${ICONS.check}</span>` : ""}
       </button>`
-    ).join("") + `<div class="xim-skin-sep"></div><button type="button" class="xim-skin-item" data-mode="native"><span>原版 B 站</span></button>`;
+    ).join("") + `<div class="xim-skin-sep"></div><button type="button" role="menuitemradio" aria-checked="false" class="xim-skin-item" data-mode="native"><span>原版 B 站</span></button>`;
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close({ restoreFocus: true });
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = [...el.querySelectorAll(".xim-skin-item")];
+        if (!items.length) return;
+        e.preventDefault();
+        const cur = items.indexOf(document.activeElement);
+        const next = cur === -1 ? 0 : (cur + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+        items[next]?.focus();
+      }
+    });
     el.addEventListener("click", (e) => {
       const def = e.target.closest("[data-mode='default']");
       if (def) {
@@ -4682,6 +4907,17 @@ export function startBaselineRuntime(options = {}) {
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     menu = el;
+    skinMenuAnchor = anchor;
+    menuDocKeyHandler = (e) => {
+      if (e.key === "Escape" && menu) {
+        e.preventDefault();
+        e.stopPropagation();
+        close({ restoreFocus: true });
+      }
+    };
+    document.addEventListener("keydown", menuDocKeyHandler, true);
+    const focusTarget = el.querySelector(`.xim-skin-item[data-skin="${currentSkinId()}"]`) || el.querySelector(".xim-skin-item");
+    focusTarget == null ? void 0 : focusTarget.focus({ preventScroll: true });
   }
   function onDocClick(e) {
     const btn = e.target.closest(".xim-skin-btn");
@@ -4762,7 +4998,8 @@ export function startBaselineRuntime(options = {}) {
       .map((s) => document.querySelector(s))
       .filter(Boolean);
     playerBorrow.release({ pauseMedia: true, reason: "remove-shell" });
-    closeColleagueChat();
+    close();
+    closeColleagueChat({ restoreFocus: false });
     restoreNativeCommentEditor();
     removeSearchView();
     removeChatPanel();
@@ -4972,7 +5209,7 @@ export function startBaselineRuntime(options = {}) {
         lastMountedPath = pathKey;
         setChatId(chatIdFromRoute());
         if (prev !== pathKey) {
-          closeColleagueChat();
+          closeColleagueChat({ restoreFocus: false });
           closeDetailDrawer();
           closeImVideoModal();
           seen.clear();
@@ -4986,6 +5223,37 @@ export function startBaselineRuntime(options = {}) {
       ensureShell();
       highlightRail();
       syncTitle();
+      viewportLayout?.syncRoute(kind, activeColleagueId() || chatIdFromRoute(), pathKey);
+      try {
+        const rawNav = window.sessionStorage.getItem("dingbili-narrow-nav");
+        if (rawNav) {
+          const nav = JSON.parse(rawNav);
+          const stillOnSource =
+            nav &&
+            nav.fromHref &&
+            nav.fromHref === location.href &&
+            nav.targetHref &&
+            nav.targetHref !== location.href;
+          if (!stillOnSource) {
+            window.sessionStorage.removeItem("dingbili-narrow-nav");
+            if (nav && Date.now() - Number(nav.ts || 0) < 10000 && nav.narrow) {
+              const curId = activeColleagueId() || chatIdFromRoute();
+              if (nav.id === curId || (nav.targetHref && nav.targetHref === location.href)) {
+                viewportLayout?.openConversation(curId || nav.id, { triggerId: curId || nav.id, kind: "nav" });
+                const backBtn = document.querySelector(".im-narrow-back-btn");
+                if (backBtn && backBtn.offsetParent !== null) {
+                  try {
+                    backBtn.focus({ preventScroll: true });
+                  } catch {
+                    backBtn.focus();
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch {
+      }
     }
 
     onColorThemeChange(() => {
@@ -4993,6 +5261,15 @@ export function startBaselineRuntime(options = {}) {
       ensureTitlebar();
       ensureRail();
       bindSkinButtons();
+    });
+
+    viewportLayout = createViewportLayoutController({
+      win: window,
+      doc: document,
+      ownership,
+      getActiveConversationKey: () => activeColleagueId() || chatIdFromRoute(),
+      getRouteKind: () => routeKind(),
+      getRouteKey: () => location.pathname + location.search,
     });
 
     lifecycle = createLifecycleCoordinator({
@@ -5008,6 +5285,7 @@ export function startBaselineRuntime(options = {}) {
         bodyWaitScheduled = false;
         lastMountedPath = "";
         ownership.captureFocus(".im-titlebar,.im-rail,.im-strip,.im-list-panel,.im-chat-panel,.im-search-view,.im-create-menu,.xim-skin-menu,.im-detail,.im-img-modal,.im-video-modal");
+        viewportLayout.attach(sessionScope);
         startSessionObservers(sessionScope);
         renderActiveShell(sessionScope);
       },
@@ -5017,6 +5295,8 @@ export function startBaselineRuntime(options = {}) {
         renderActiveShell(sessionScope);
       },
       onUnmountSession() {
+        viewportLayout?.detach();
+        close();
         commentsManager.resetSession({ editorController: commentEditor, clearCache: true, releaseEditor: false });
         removeShell();
         clearPending();
@@ -5101,6 +5381,24 @@ export function startBaselineRuntime(options = {}) {
           },
         };
       },
+      configurable: true,
+    });
+
+    Object.defineProperty(window, "__dingbiliP107State", {
+      value: () => ({
+        version: USERSCRIPT_METADATA.version,
+        themeId: currentSkinId(),
+        colorTheme: getColorTheme(),
+        darkEffective: isDarkEffective(),
+        hideMedia: isHideMedia(),
+        viewport: viewportLayout ? viewportLayout.getState() : null,
+        activeConversationId: activeColleagueId() || chatIdFromRoute(),
+        activeColleagueId: activeColleagueId(),
+        detailOpen: Boolean(detailView && detailView.classList.contains("is-open")),
+        commentThreadOpen: Boolean(active && active.pane && active.pane.isConnected),
+        decorativeClickCount,
+        lastDecorativeAction,
+      }),
       configurable: true,
     });
 

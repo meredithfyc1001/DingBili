@@ -88,6 +88,9 @@ export function createThemeAdapter(definition) {
         ownership.addRootClass('im-skin-lock');
         ownership.toggleRootClass('im-dark', dark);
         ownership.toggleRootClass('im-hide-media', Boolean(m?.preferences?.hideMedia));
+        if (m && 'viewportTopicOpen' in m) {
+          ownership.toggleRootClass('im-topic-open', Boolean(m.viewportTopicOpen));
+        }
         ownership.setRootAttr('data-xim-skin', definition.id);
         ownership.setRootAttr('data-xim-dark', dark ? '1' : '0');
         ownership.setRootAttr('data-xim-mask', m?.preferences?.maskAvatar ? '1' : '0');
@@ -171,10 +174,13 @@ export function createThemeAdapter(definition) {
         )
         .join('');
       const decoNav = (definition.nav?.deco || [])
-        .map(
-          (it) =>
-            `<button type="button" class="im-rail-item" data-key="${escapeHtml(it.key)}" data-route-target="${escapeHtml(it.routeTarget || '')}">${renderIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`,
-        )
+        .map((it) => {
+          const isDeco = !it.routeTarget;
+          const attrs = isDeco
+            ? ' data-decorative="1" title="仅外观装饰，未接入真实企业 IM 服务"'
+            : '';
+          return `<button type="button" class="im-rail-item" data-key="${escapeHtml(it.key)}" data-route-target="${escapeHtml(it.routeTarget || '')}"${attrs}>${renderIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`;
+        })
         .join('');
       const bottomActionsHtml =
         layout.actions === 'rail-bottom'
@@ -204,7 +210,7 @@ export function createThemeAdapter(definition) {
         <div class="im-list-body">
           ${convs
             .map(
-              (c) => `<button type="button" class="im-conv${c.id === activeId ? ' active' : ''}" data-id="${escapeHtml(c.id)}" data-route-target="${escapeHtml(c.routeTarget || c.path || '')}">
+              (c) => `<button type="button" class="im-conv${c.id === activeId ? ' active' : ''}"${c.id === activeId ? ' aria-current="true"' : ''} data-id="${escapeHtml(c.id)}" data-route-target="${escapeHtml(c.routeTarget || c.path || '')}">
                 <span class="im-conv-title">${escapeHtml(c.name || c.id)}</span>
                 <span class="im-conv-preview">${escapeHtml(c.preview || '')}</span>
                 <span class="im-conv-time">${escapeHtml(c.time || '')}</span>
@@ -313,7 +319,10 @@ export function createThemeAdapter(definition) {
 
       const mainHtml = `<main class="im-chat-panel" data-site="${escapeHtml(currentModel.siteId || '')}" data-theme="${escapeHtml(definition.id)}">
         <header class="im-chat-head">
-          <div class="im-chat-title">${escapeHtml(activeConv?.name || definition.orgName)}</div>
+          <div class="im-chat-head-main">
+            <button type="button" class="im-icon-btn im-narrow-back-btn" data-action="narrow-back" aria-label="返回会话列表" title="返回会话列表">${renderIcon('back')}</button>
+            <div class="im-chat-title">${escapeHtml(activeConv?.name || definition.orgName)}</div>
+          </div>
           <div class="im-chat-actions">
             ${caps.feed ? '<button type="button" class="im-refresh-btn" data-action="refresh">刷新</button>' : ''}
             ${caps.search ? '<button type="button" class="im-search-btn" data-open-search="1">搜索</button>' : ''}
@@ -387,6 +396,13 @@ export function createThemeAdapter(definition) {
         return;
       }
 
+      const narrowBack = target.closest('[data-action="narrow-back"]');
+      if (narrowBack) {
+        e.preventDefault();
+        onIntent({ type: 'narrowBack' });
+        return;
+      }
+
       const convBtn = target.closest('.im-conv');
       if (convBtn) {
         e.preventDefault();
@@ -399,14 +415,25 @@ export function createThemeAdapter(definition) {
       }
 
       const navBtn = target.closest('.im-rail-item[data-key]');
-      if (navBtn && navBtn.dataset.routeTarget) {
-        e.preventDefault();
-        onIntent({
-          type: 'selectConversation',
-          id: navBtn.dataset.key,
-          routeTarget: navBtn.dataset.routeTarget,
-        });
-        return;
+      if (navBtn) {
+        if (navBtn.dataset.routeTarget) {
+          e.preventDefault();
+          onIntent({
+            type: 'selectConversation',
+            id: navBtn.dataset.key,
+            routeTarget: navBtn.dataset.routeTarget,
+          });
+          return;
+        }
+        if (navBtn.dataset.decorative === '1') {
+          e.preventDefault();
+          onIntent({
+            type: 'decorativeControl',
+            key: navBtn.dataset.key,
+            label: navBtn.textContent?.trim() || navBtn.dataset.key,
+          });
+          return;
+        }
       }
 
       const openItemLink = target.closest('.im-item-open');

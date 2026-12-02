@@ -46,6 +46,49 @@ html.im-theme .im-colleague-view{position:absolute;inset:0;z-index:90;display:fl
 .im-colleague-compose textarea{display:block;box-sizing:border-box;width:100%;min-height:72px;max-height:180px;resize:vertical;border:0;outline:0;background:#fff;color:#1f2329;font:14px/1.65 "Microsoft YaHei",sans-serif}
 .im-colleague-compose>div{display:flex;align-items:center;justify-content:space-between}.im-colleague-compose small{font-size:12px;color:#a2a7af}
 .im-colleague-compose button{border:0;border-radius:6px;background:#4e6ef2;color:#fff;padding:7px 19px;cursor:pointer}
+.im-colleague-close{min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+.im-colleague-close:hover{background:var(--im-hover,#f2f3f5)}
+.im-narrow-back-btn{display:none;flex-shrink:0}
+.im-chat-head-main{flex:1;min-width:0}
+.im-chat-titles{flex:1;min-width:0}
+.im-chat-title-row{min-width:0;overflow:hidden}
+.im-titlebar-left{display:flex;align-items:center;gap:8px;min-width:0}
+.im-titlebar-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.im-titlebar-btn{height:26px;padding:0 8px;border:1px solid var(--im-border,#e6e8eb);border-radius:6px;background:transparent;color:var(--im-text-2,#4a4f5c);font-size:12px;cursor:pointer}
+html.im-theme.im-dark .im-colleague-view{background:var(--im-bg,#14161b);color:var(--im-text,#e8eaed);color-scheme:dark}
+html.im-theme.im-dark .im-colleague-view>header{background:var(--im-bg,#14161b);border-bottom-color:var(--im-border,#2a2e36)}
+html.im-theme.im-dark .im-colleague-close{color:var(--im-text-2,#b0b4be)}
+html.im-theme.im-dark .im-colleague-close:hover{background:var(--im-hover,#22262e);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-history{background:var(--im-chat-bg,#0f1115)}
+html.im-theme.im-dark .im-colleague-author{color:var(--im-text-3,#8a8f99)}
+html.im-theme.im-dark .im-colleague-bubble{background:var(--im-bubble-other,#1e222a);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-message.me .im-colleague-bubble{background:var(--im-bubble-me,#1a3358);color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-compose{border-color:var(--im-border,#2a2e36);background:var(--im-bg,#14161b)}
+html.im-theme.im-dark .im-colleague-compose textarea{background:transparent;color:var(--im-text,#e8eaed)}
+html.im-theme.im-dark .im-colleague-compose small{color:var(--im-text-3,#8a8f99)}
+html.im-theme.im-dark .im-colleague-storage-banner{background:#2b2310;border-bottom-color:#614700;color:#ffd666}
+html.im-theme.im-dark .im-local-badge{color:#8ab4ff;background:#1b2a4a;border-color:#2f4b82}
+html.im-theme .im-conv:focus-visible,
+html.im-theme .im-rail-item:focus-visible,
+html.im-theme .im-icon-btn:focus-visible,
+html.im-theme .im-titlebar .t-btn:focus-visible,
+html.im-theme .im-titlebar-btn:focus-visible,
+html.im-theme .im-chip:focus-visible,
+html.im-theme .im-colleague-close:focus-visible,
+html.im-theme .im-narrow-back-btn:focus-visible,
+html.im-theme .im-detail-back:focus-visible,
+html.im-theme .xim-skin-item:focus-visible,
+html.im-theme .im-comment-thread-close:focus-visible,
+html.im-theme .im-msg-bubble a:focus-visible,
+html.im-theme .im-item-open:focus-visible{outline:2px solid var(--im-accent,#1a87ff);outline-offset:-2px}
+@media(max-width:1000px){
+  html.im-theme.im-skin-lock.im-topic-open .im-narrow-back-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px}
+  html.im-theme.im-skin-lock .im-chat-panel{left:var(--im-nav)!important;right:0!important;width:calc(100% - var(--im-nav))!important}
+  html.im-theme.im-skin-lock .im-chat-header,
+  html.im-theme.im-skin-lock .im-chat-head{padding:0 12px;gap:8px}
+  html.im-theme.im-skin-lock .im-colleague-view>header{padding:12px 14px;min-height:56px}
+  html.im-theme.im-skin-lock .im-list-resizer{display:none!important}
+}
 `;
 
 const CSS_SEARCH = `
